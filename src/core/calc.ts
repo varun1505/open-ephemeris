@@ -1,0 +1,277 @@
+/**
+ * Body positions: the swe_calc family.
+ *
+ * Every body is first expressed as an ICRS vector (apparent or geometric as
+ * the flags ask), then rotated to the output frame. Speeds come from a
+ * central difference of the complete pipeline, so every flag combination gets
+ * consistent speeds.
+ */
+
+import * as AE from 'astronomy-engine';
+import { aberrate, deflect, lightTime } from './apparent.ts';
+import { ayanamsaMean } from './ayanamsa.ts';
+import {
+  equatorOfDateToIcrs, frameObliquity, icrsToEquatorOfDate, meanObliquity, nutation, trueObliquity,
+} from './frames.ts';
+import {
+  DEG, J2000, KM_PER_AU, RAD, Vec3, add, cross, degnorm, dot, eclToEqu, equToEcl, fromPolar, norm, scale, sub, toPolar, unit,
+} from './math.ts';
+import { getEngine, type EngineBody, type StateVector } from '../engine/index.ts';
+import { state } from '../state.ts';
+
+export const F = {
+  JPLEPH: 1, SWIEPH: 2, MOSEPH: 4, HELCTR: 8, TRUEPOS: 16, J2000: 32, NONUT: 64, SPEED3: 128,
+  SPEED: 256, NOGDEFL: 512, NOABERR: 1024, EQUATORIAL: 2048, XYZ: 4096, RADIANS: 8192,
+  BARYCTR: 16384, TOPOCTR: 32768, SIDEREAL: 65536, ICRS: 131072,
+} as const;
+const EPHMASK = F.JPLEPH | F.SWIEPH | F.MOSEPH;
+
+export const BODY = {
+  ECL_NUT: -1, SUN: 0, MOON: 1, MERCURY: 2, VENUS: 3, MARS: 4, JUPITER: 5, SATURN: 6, URANUS: 7,
+  NEPTUNE: 8, PLUTO: 9, MEAN_NODE: 10, TRUE_NODE: 11, MEAN_APOG: 12, OSCU_APOG: 13, EARTH: 14,
+  CHIRON: 15, PHOLUS: 16, CERES: 17, PALLAS: 18, JUNO: 19, VESTA: 20, INTP_APOG: 21, INTP_PERG: 22,
+} as const;
+
+const PLANET: Record<number, EngineBody> = {
+  0: 'Sun', 1: 'Moon', 2: 'Mercury', 3: 'Venus', 4: 'Mars', 5: 'Jupiter', 6: 'Saturn',
+  7: 'Uranus', 8: 'Neptune', 9: 'Pluto', 14: 'Earth',
+};
+
+export type Six = [number, number, number, number, number, number];
+export interface CalcResult { flag: number; error: string; data: Six }
+
+const ZERO6: Six = [0, 0, 0, 0, 0, 0];
+
+export class CalcError extends Error {}
+
+/** Normalise flags the way the Swiss Ephemeris reports them back. */
+export function normaliseFlags(iflag: number): number {
+  let f = iflag;
+  if ((f & EPHMASK) === 0) f |= F.SWIEPH;
+  // Only one ephemeris bit is ever reported; prefer the most precise asked for.
+  if (f & F.JPLEPH) f = (f & ~EPHMASK) | F.JPLEPH;
+  else if (f & F.SWIEPH) f = (f & ~EPHMASK) | F.SWIEPH;
+  if (f & F.SPEED3) f = (f & ~F.SPEED3) | F.SPEED;
+  if (f & (F.HELCTR | F.BARYCTR)) f |= F.NOABERR | F.NOGDEFL;
+  if (f & F.TRUEPOS) f |= F.NOABERR | F.NOGDEFL;
+  if (f & (F.SIDEREAL | F.J2000)) f |= F.NONUT;
+  return f;
+}
+
+// --- observers -------------------------------------------------------------
+
+function topocentricOffset(tt: number): StateVector {
+  const topo = state.topo ?? { lon: 0, lat: 0, alt: 0 };
+  const time = AE.AstroTime.FromTerrestrialTime(tt - J2000);
+  const s = AE.ObserverState(time, new AE.Observer(topo.lat, topo.lon, topo.alt), false);
+  return { pos: [s.x, s.y, s.z], vel: [s.vx, s.vy, s.vz] };
+}
+
+function observer(tt: number, flags: number): StateVector {
+  const engine = getEngine();
+  if (flags & F.BARYCTR) return { pos: [0, 0, 0], vel: [0, 0, 0] };
+  if (flags & F.HELCTR) return engine.barycentric('Sun', tt);
+  const earth = engine.barycentric('Earth', tt);
+  if (flags & F.TOPOCTR) {
+    const o = topocentricOffset(tt);
+    return { pos: add(earth.pos, o.pos), vel: add(earth.vel, o.vel) };
+  }
+  return earth;
+}
+
+function baryPos(body: EngineBody, tt: number): Vec3 {
+  const engine = getEngine();
+  if (body === 'Moon') return add(engine.barycentric('Earth', tt).pos, engine.geocentricMoon(tt).pos);
+  return engine.barycentric(body, tt).pos;
+}
+
+// --- planets ---------------------------------------------------------------
+
+/** Apparent (or geometric) observer-to-body vector in the ICRS, AU. */
+function planetIcrs(body: EngineBody, tt: number, flags: number): Vec3 {
+  const obs = observer(tt, flags);
+  const posAt = (t: number) => baryPos(body, t);
+  const geometricOnly = (flags & F.TRUEPOS) !== 0;
+  const { pos } = geometricOnly ? { pos: posAt(tt) } : lightTime(posAt, obs.pos, tt);
+  const rel = sub(pos, obs.pos);
+  const dist = norm(rel);
+  if (dist === 0) return [0, 0, 0];
+  let p = scale(rel, 1 / dist);
+  if (!(flags & F.NOGDEFL) && body !== 'Sun') {
+    const engine = getEngine();
+    const tau = dist / 173.1446326742403;
+    const sunThen = engine.barycentric('Sun', tt - tau).pos;
+    const sunNow = engine.barycentric('Sun', tt).pos;
+    p = deflect(p, sub(pos, sunThen), sub(obs.pos, sunNow));
+  }
+  if (!(flags & F.NOABERR)) p = aberrate(p, obs.vel);
+  return scale(p, dist);
+}
+
+// --- lunar nodes and apogees -------------------------------------------------
+
+const MOON_A_KM = 384400;
+const MOON_E = 0.054900489;
+const MOON_I = 5.1453964 * DEG;
+/** GM of Earth + Moon, AU^3/day^2. */
+const MU_EM = (398600.4418 + 4902.800066) * 86400 * 86400 / (KM_PER_AU ** 3);
+
+function centuries(tt: number) { return (tt - J2000) / 36525; }
+
+/** Mean longitude of the ascending node (mean equinox of date), degrees. */
+export function meanNodeLon(tt: number): number {
+  const t = centuries(tt);
+  return degnorm(125.0445479 + t * (-1934.1362891 + t * (0.0020754 + t * (1 / 467441 + t * (-1 / 60616000)))));
+}
+
+/** Mean longitude of the lunar perigee, degrees. */
+function meanPerigeeLon(tt: number): number {
+  const t = centuries(tt);
+  return degnorm(83.3532465 + t * (4069.0137287 + t * (-0.01032 + t * (-1 / 80053 + t * (1 / 18999000)))));
+}
+
+/** Vector on the mean ecliptic of date to ICRS. */
+function meanEclipticOfDateToIcrs(v: Vec3, tt: number): Vec3 {
+  return equatorOfDateToIcrs(eclToEqu(v, meanObliquity(tt)), tt, { noNutation: true });
+}
+
+function meanNodeIcrs(tt: number): Vec3 {
+  return meanEclipticOfDateToIcrs(fromPolar(meanNodeLon(tt) * DEG, 0, MOON_A_KM / KM_PER_AU), tt);
+}
+
+function meanApogeeIcrs(tt: number): Vec3 {
+  const node = meanNodeLon(tt) * DEG;
+  const u = (meanPerigeeLon(tt) + 180) * DEG - node;
+  const lon = node + Math.atan2(Math.cos(MOON_I) * Math.sin(u), Math.cos(u));
+  const lat = Math.asin(Math.sin(MOON_I) * Math.sin(u));
+  return meanEclipticOfDateToIcrs(fromPolar(lon, lat, MOON_A_KM * (1 + MOON_E) / KM_PER_AU), tt);
+}
+
+/** Geocentric Moon state rotated onto the ecliptic of the output frame. */
+function moonEclipticState(tt: number, flags: number): { r: Vec3; v: Vec3; toIcrs: (x: Vec3) => Vec3 } {
+  const m = getEngine().geocentricMoon(tt);
+  const opt = { j2000: (flags & F.J2000) !== 0, noNutation: (flags & F.NONUT) !== 0 };
+  const eps = frameObliquity(tt, opt);
+  const rot = (x: Vec3) => equToEcl(icrsToEquatorOfDate(x, tt, opt), eps);
+  return {
+    r: rot(m.pos),
+    v: rot(m.vel),
+    toIcrs: (x: Vec3) => equatorOfDateToIcrs(eclToEqu(x, eps), tt, opt),
+  };
+}
+
+function trueNodeIcrs(tt: number, flags: number): Vec3 {
+  const { r, v, toIcrs } = moonEclipticState(tt, flags);
+  const h = cross(r, v);
+  const lon = Math.atan2(h[0], -h[1]);
+  // Distance of the osculating orbit at the node.
+  const { p, ecc, argPeri } = oscElements(r, v);
+  const nodeDist = p / (1 + ecc * Math.cos(-argPeri));
+  return toIcrs(fromPolar(lon, 0, nodeDist));
+}
+
+function oscElements(r: Vec3, v: Vec3) {
+  const h = cross(r, v);
+  const rm = norm(r);
+  const ev = sub(scale(cross(v, h), 1 / MU_EM), scale(r, 1 / rm));
+  const ecc = norm(ev);
+  const p = dot(h, h) / MU_EM;
+  const nodeDir: Vec3 = [-h[1], h[0], 0];
+  const nn = norm(nodeDir);
+  let argPeri = Math.acos(Math.max(-1, Math.min(1, dot(nodeDir, ev) / (nn * ecc))));
+  if (ev[2] < 0) argPeri = 2 * Math.PI - argPeri;
+  return { ev, ecc, p, argPeri };
+}
+
+function oscuApogeeIcrs(tt: number, flags: number): Vec3 {
+  const { r, v, toIcrs } = moonEclipticState(tt, flags);
+  const { ev, ecc, p } = oscElements(r, v);
+  const a = p / (1 - ecc * ecc);
+  return toIcrs(scale(unit(ev), -a * (1 + ecc)));
+}
+
+// --- output ------------------------------------------------------------------
+
+/** Ecliptic (or equatorial) output frame vector for a body, before sidereal. */
+function bodyFrameVector(tt: number, ipl: number, flags: number): Vec3 {
+  let icrs: Vec3;
+  const planet = PLANET[ipl];
+  if (planet) {
+    if ((ipl === BODY.EARTH && !(flags & (F.HELCTR | F.BARYCTR))) ||
+        (ipl === BODY.SUN && (flags & F.HELCTR))) return [0, 0, 0];
+    icrs = planetIcrs(planet, tt, flags);
+  } else if (ipl === BODY.MEAN_NODE) icrs = meanNodeIcrs(tt);
+  else if (ipl === BODY.MEAN_APOG) icrs = meanApogeeIcrs(tt);
+  else if (ipl === BODY.TRUE_NODE) icrs = trueNodeIcrs(tt, flags);
+  else if (ipl === BODY.OSCU_APOG) icrs = oscuApogeeIcrs(tt, flags);
+  else throw new CalcError(unsupportedMessage(ipl));
+
+  const opt = { j2000: (flags & F.J2000) !== 0, noNutation: (flags & F.NONUT) !== 0 };
+  const eq = icrsToEquatorOfDate(icrs, tt, opt);
+  if (flags & F.EQUATORIAL) return eq;
+  return equToEcl(eq, frameObliquity(tt, opt));
+}
+
+function unsupportedMessage(ipl: number): string {
+  if (ipl >= 15 && ipl <= 20) return `open-sweph: body ${ipl} (asteroid) needs an engine with asteroid data`;
+  if (ipl === 21 || ipl === 22) return `open-sweph: body ${ipl} (interpolated apsis) is not supported yet`;
+  if (ipl >= 40 && ipl < 10000) return `error no elements for fictitious body no ${ipl - 40 + 1}`;
+  if (ipl >= 10000) return `open-sweph: asteroid ${ipl - 10000} needs an engine with asteroid data`;
+  return `illegal planet number ${ipl}.`;
+}
+
+/** Polar output [lon, lat, dist] in degrees and AU, with sidereal applied. */
+function polarAt(tt: number, ipl: number, flags: number): Vec3 {
+  const v = bodyFrameVector(tt, ipl, flags);
+  const [lon, lat, r] = toPolar(v);
+  let l = lon * RAD;
+  if ((flags & F.SIDEREAL) && !(flags & F.EQUATORIAL)) l = degnorm(l - ayanamsaMean(tt));
+  return [l, lat * RAD, r];
+}
+
+function cartesianAt(tt: number, ipl: number, flags: number): Vec3 {
+  const [l, b, r] = polarAt(tt, ipl, flags);
+  return fromPolar(l * DEG, b * DEG, r);
+}
+
+const SPEED_STEP = 1e-3;
+
+function wrapDiff(a: number, b: number): number {
+  let d = a - b;
+  if (d > 180) d -= 360;
+  if (d < -180) d += 360;
+  return d;
+}
+
+/** swe_calc on TT. Throws CalcError for unsupported bodies. */
+export function calcTT(tt: number, ipl: number, iflag: number): CalcResult {
+  const flags = normaliseFlags(iflag);
+  if (ipl === BODY.ECL_NUT) {
+    const { dpsi, deps } = nutation(tt);
+    return { flag: flags, error: '', data: [trueObliquity(tt) * RAD, meanObliquity(tt) * RAD, dpsi * RAD, deps * RAD, 0, 0] };
+  }
+  const xyz = (flags & F.XYZ) !== 0;
+  const at = xyz ? cartesianAt : polarAt;
+  const x = at(tt, ipl, flags);
+  const out: Six = [x[0], x[1], x[2], 0, 0, 0];
+  if (flags & F.SPEED) {
+    const h = SPEED_STEP;
+    const a = at(tt - h, ipl, flags), b = at(tt + h, ipl, flags);
+    out[3] = xyz ? (b[0] - a[0]) / (2 * h) : wrapDiff(b[0], a[0]) / (2 * h);
+    out[4] = (b[1] - a[1]) / (2 * h);
+    out[5] = (b[2] - a[2]) / (2 * h);
+  }
+  if ((flags & F.RADIANS) && !xyz) {
+    out[0] *= DEG; out[1] *= DEG; out[3] *= DEG; out[4] *= DEG;
+  }
+  return { flag: flags, error: '', data: out };
+}
+
+export function calcSafe(tt: number, ipl: number, iflag: number): CalcResult {
+  try {
+    return calcTT(tt, ipl, iflag);
+  } catch (e) {
+    if (e instanceof CalcError) return { flag: -1, error: e.message, data: [...ZERO6] };
+    throw e;
+  }
+}

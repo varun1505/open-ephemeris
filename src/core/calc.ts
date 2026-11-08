@@ -67,8 +67,18 @@ function topocentricOffset(tt: number): StateVector {
   return { pos: [s.x, s.y, s.z], vel: [s.vx, s.vy, s.vz] };
 }
 
+/** Set while computing a planet-centric position (swe_calc_pctr). */
+let centerBody: EngineBody | null = null;
+
 function observer(tt: number, flags: number): StateVector {
   const engine = getEngine();
+  if (centerBody) {
+    if (centerBody === 'Moon') {
+      const e = engine.barycentric('Earth', tt), m = engine.geocentricMoon(tt);
+      return { pos: add(e.pos, m.pos), vel: add(e.vel, m.vel) };
+    }
+    return engine.barycentric(centerBody, tt);
+  }
   if (flags & F.BARYCTR) return { pos: [0, 0, 0], vel: [0, 0, 0] };
   if (flags & F.HELCTR) return engine.barycentric('Sun', tt);
   const earth = engine.barycentric('Earth', tt);
@@ -197,7 +207,9 @@ function bodyFrameVector(tt: number, ipl: number, flags: number): Vec3 {
   let icrs: Vec3;
   const planet = PLANET[ipl];
   if (planet) {
-    if ((ipl === BODY.EARTH && !(flags & (F.HELCTR | F.BARYCTR))) ||
+    if (centerBody) {
+      if (planet === centerBody) return [0, 0, 0];
+    } else if ((ipl === BODY.EARTH && !(flags & (F.HELCTR | F.BARYCTR))) ||
         (ipl === BODY.SUN && (flags & F.HELCTR))) return [0, 0, 0];
     icrs = planetIcrs(planet, tt, flags);
   } else if (ipl === BODY.MEAN_NODE) icrs = meanNodeIcrs(tt);
@@ -273,5 +285,19 @@ export function calcSafe(tt: number, ipl: number, iflag: number): CalcResult {
   } catch (e) {
     if (e instanceof CalcError) return { flag: -1, error: e.message, data: [...ZERO6] };
     throw e;
+  }
+}
+
+/** swe_calc_pctr: position of ipl as seen from the centre of planet iplctr. */
+export function calcPctrSafe(tt: number, ipl: number, iplctr: number, iflag: number): CalcResult {
+  const ctr = PLANET[iplctr];
+  if (!ctr) return { flag: -1, error: `illegal center planet number ${iplctr}.`, data: [...ZERO6] };
+  if (!PLANET[ipl]) return { flag: -1, error: `illegal planet number ${ipl}.`, data: [...ZERO6] };
+  centerBody = ctr;
+  try {
+    // Light deflection by the Sun is not applied for other centres.
+    return calcSafe(tt, ipl, (iflag | F.NOGDEFL) & ~(F.HELCTR | F.BARYCTR | F.TOPOCTR));
+  } finally {
+    centerBody = null;
   }
 }

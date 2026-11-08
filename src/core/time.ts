@@ -2,7 +2,7 @@
  * Calendar and time scales: Julian day numbers, Delta T, UTC with leap seconds.
  */
 
-import { SMH2016, USNO_MONTHLY, USNO_START } from './deltat-data.ts';
+import { OBSERVED_1955, OBSERVED_1955_START, SMH2016, USNO_MONTHLY, USNO_START } from './deltat-data.ts';
 import { state } from '../state.ts';
 
 export const SE_JUL_CAL = 0;
@@ -81,6 +81,7 @@ function smhSpline(y: number): number {
 }
 
 const SPLINE_START = SMH2016[0]![0];
+const BLEND_START = 1952.4;
 const USNO_START_YEAR = USNO_START.year + (USNO_START.month - 1) / 12;
 const USNO_END_YEAR = USNO_START_YEAR + (USNO_MONTHLY.length - 1) / 12;
 const USNO_LAST = USNO_MONTHLY[USNO_MONTHLY.length - 1]!;
@@ -116,7 +117,21 @@ function hermite(y: number, y0: number, v0: number, s0: number, y1: number, v1: 
 /** Delta T = TT - UT in seconds for a decimal year. */
 export function deltaTSecondsForYear(y: number): number {
   if (y < SPLINE_START) return smhParabola(y) + PAST_OFFSET + tidal(y);
-  if (y < USNO_START_YEAR) return smhSpline(y) + tidal(y);
+  if (y < BLEND_START) return smhSpline(y) + tidal(y);
+  if (y < OBSERVED_1955_START) {
+    // Join the spline to the observed series without a jump.
+    const s0 = (smhSpline(BLEND_START + 0.01) + tidal(BLEND_START + 0.01) - smhSpline(BLEND_START) - tidal(BLEND_START)) / 0.01;
+    const s1 = OBSERVED_1955[1]! - OBSERVED_1955[0]!;
+    return hermite(y, BLEND_START, smhSpline(BLEND_START) + tidal(BLEND_START), s0, OBSERVED_1955_START, OBSERVED_1955[0]!, s1);
+  }
+  if (y < USNO_START_YEAR) {
+    const x = y - OBSERVED_1955_START;
+    const i = Math.min(Math.floor(x), OBSERVED_1955.length - 2);
+    const f = x - i;
+    const v = OBSERVED_1955[i]! * (1 - f) + OBSERVED_1955[i + 1]! * f;
+    // Join the monthly series smoothly in its first month.
+    return v;
+  }
   if (y <= USNO_END_YEAR) {
     const x = (y - USNO_START_YEAR) * 12;
     const i = Math.min(Math.floor(x), USNO_MONTHLY.length - 2);

@@ -180,3 +180,19 @@ export function ayanamsaMean(tt: number): number {
   if (!entry) throw new TypeError('Invalid ayanamsa');
   return degnorm(computeDef(entry.def, tt));
 }
+
+/**
+ * Reference epoch and ayanamsa at that epoch, for SE_SIDBIT_ECL_T0. Star and
+ * galactic modes have no fixed epoch; they use the date itself.
+ */
+export function siderealEpoch(tt: number): { t0: number; ayaT0: number } | null {
+  const { mode, t0, ayanT0 } = state.sid;
+  if (mode === SE_SIDM_USER) return { t0, ayaT0: ayanT0 };
+  const entry = BY_MODE.get(mode);
+  if (!entry) return null;
+  if (entry.def.kind === 'prec') {
+    const def = entry.def;
+    return { t0: def.t0, ayaT0: def.aya2000 + equinoxLongitudeInEclipticOf(J2000, def.t0) };
+  }
+  return { t0: tt, ayaT0: ayanamsaMean(tt) };
+}

@@ -9,7 +9,9 @@
 
 import * as AE from 'astronomy-engine';
 import { aberrate, deflect, lightTime } from './apparent.ts';
-import { ayanamsaMean } from './ayanamsa.ts';
+import { ayanamsaMean, siderealEpoch } from './ayanamsa.ts';
+
+const SE_SIDBIT_ECL_T0 = 256;
 import {
   equatorOfDateToIcrs, frameObliquity, icrsToEquatorOfDate, meanObliquity, nutation, trueObliquity,
 } from './frames.ts';
@@ -157,10 +159,14 @@ function meanApogeeIcrs(tt: number): Vec3 {
   return meanEclipticOfDateToIcrs(fromPolar(lon, lat, MOON_A_KM * (1 + MOON_E) / KM_PER_AU), tt);
 }
 
-/** Geocentric Moon state rotated onto the ecliptic of the output frame. */
+/**
+ * Geocentric Moon state rotated onto the ecliptic of date. The osculating node
+ * and apogee are always defined on the ecliptic of date; J2000 output then
+ * precesses the resulting point, as sweph does.
+ */
 function moonEclipticState(tt: number, flags: number): { r: Vec3; v: Vec3; toIcrs: (x: Vec3) => Vec3 } {
   const m = getEngine().geocentricMoon(tt);
-  const opt = { j2000: (flags & F.J2000) !== 0, noNutation: (flags & F.NONUT) !== 0 };
+  const opt = { noNutation: (flags & F.NONUT) !== 0 };
   const eps = frameObliquity(tt, opt);
   const rot = (x: Vec3) => equToEcl(icrsToEquatorOfDate(x, tt, opt), eps);
   return {
@@ -202,22 +208,26 @@ function oscuApogeeIcrs(tt: number, flags: number): Vec3 {
 
 // --- output ------------------------------------------------------------------
 
-/** Ecliptic (or equatorial) output frame vector for a body, before sidereal. */
-function bodyFrameVector(tt: number, ipl: number, flags: number): Vec3 {
-  let icrs: Vec3;
+/** ICRS vector of a body as the flags ask (apparent, geometric, centre). */
+function bodyIcrs(tt: number, ipl: number, flags: number): Vec3 {
   const planet = PLANET[ipl];
   if (planet) {
     if (centerBody) {
       if (planet === centerBody) return [0, 0, 0];
     } else if ((ipl === BODY.EARTH && !(flags & (F.HELCTR | F.BARYCTR))) ||
         (ipl === BODY.SUN && (flags & F.HELCTR))) return [0, 0, 0];
-    icrs = planetIcrs(planet, tt, flags);
-  } else if (ipl === BODY.MEAN_NODE) icrs = meanNodeIcrs(tt);
-  else if (ipl === BODY.MEAN_APOG) icrs = meanApogeeIcrs(tt);
-  else if (ipl === BODY.TRUE_NODE) icrs = trueNodeIcrs(tt, flags);
-  else if (ipl === BODY.OSCU_APOG) icrs = oscuApogeeIcrs(tt, flags);
-  else throw new CalcError(unsupportedMessage(ipl));
+    return planetIcrs(planet, tt, flags);
+  }
+  if (ipl === BODY.MEAN_NODE) return meanNodeIcrs(tt);
+  if (ipl === BODY.MEAN_APOG) return meanApogeeIcrs(tt);
+  if (ipl === BODY.TRUE_NODE) return trueNodeIcrs(tt, flags);
+  if (ipl === BODY.OSCU_APOG) return oscuApogeeIcrs(tt, flags);
+  throw new CalcError(unsupportedMessage(ipl));
+}
 
+/** Ecliptic (or equatorial) output frame vector for a body, before sidereal. */
+function bodyFrameVector(tt: number, ipl: number, flags: number): Vec3 {
+  const icrs = bodyIcrs(tt, ipl, flags);
   const opt = { j2000: (flags & F.J2000) !== 0, noNutation: (flags & F.NONUT) !== 0 };
   const eq = icrsToEquatorOfDate(icrs, tt, opt);
   if (flags & F.EQUATORIAL) return eq;
@@ -234,6 +244,16 @@ function unsupportedMessage(ipl: number): string {
 
 /** Polar output [lon, lat, dist] in degrees and AU, with sidereal applied. */
 function polarAt(tt: number, ipl: number, flags: number): Vec3 {
+  if ((flags & F.SIDEREAL) && !(flags & F.EQUATORIAL) && (state.sid.bits & SE_SIDBIT_ECL_T0)) {
+    // Sidereal positions measured on the ecliptic of the ayanamsa's epoch.
+    const ep = siderealEpoch(tt);
+    if (ep) {
+      const icrs = bodyIcrs(tt, ipl, flags);
+      const e = equToEcl(icrsToEquatorOfDate(icrs, ep.t0, { noNutation: true }), meanObliquity(ep.t0));
+      const [lon, lat, r] = toPolar(e);
+      return [degnorm(lon * RAD - ep.ayaT0), lat * RAD, r];
+    }
+  }
   const v = bodyFrameVector(tt, ipl, flags);
   const [lon, lat, r] = toPolar(v);
   let l = lon * RAD;
@@ -264,11 +284,14 @@ export function calcTT(tt: number, ipl: number, iflag: number): CalcResult {
   }
   const xyz = (flags & F.XYZ) !== 0;
   const at = xyz ? cartesianAt : polarAt;
-  const x = at(tt, ipl, flags);
+  // sweph quirk: the osculating node and apogee ignore J2000 when sidereal.
+  let work = flags;
+  if ((ipl === BODY.TRUE_NODE || ipl === BODY.OSCU_APOG) && (flags & F.SIDEREAL)) work &= ~F.J2000;
+  const x = at(tt, ipl, work);
   const out: Six = [x[0], x[1], x[2], 0, 0, 0];
   if (flags & F.SPEED) {
     const h = SPEED_STEP;
-    const a = at(tt - h, ipl, flags), b = at(tt + h, ipl, flags);
+    const a = at(tt - h, ipl, work), b = at(tt + h, ipl, work);
     out[3] = xyz ? (b[0] - a[0]) / (2 * h) : wrapDiff(b[0], a[0]) / (2 * h);
     out[4] = (b[1] - a[1]) / (2 * h);
     out[5] = (b[2] - a[2]) / (2 * h);
@@ -295,8 +318,11 @@ export function calcPctrSafe(tt: number, ipl: number, iplctr: number, iflag: num
   if (!PLANET[ipl]) return { flag: -1, error: `illegal planet number ${ipl}.`, data: [...ZERO6] };
   centerBody = ctr;
   try {
-    // Light deflection by the Sun is not applied for other centres.
-    return calcSafe(tt, ipl, (iflag | F.NOGDEFL) & ~(F.HELCTR | F.BARYCTR | F.TOPOCTR));
+    // Light deflection by the Sun is not applied for other centres, but the
+    // flag is not reported back.
+    const r = calcSafe(tt, ipl, (iflag | F.NOGDEFL) & ~(F.HELCTR | F.BARYCTR | F.TOPOCTR));
+    if (r.flag > 0 && !(iflag & F.NOGDEFL)) r.flag &= ~F.NOGDEFL;
+    return r;
   } finally {
     centerBody = null;
   }

@@ -40,62 +40,67 @@ const STARS = {
 const GAL_POLE = { ra: 192.85948, dec: 27.12825 };
 
 type Def =
-  | { kind: 'prec'; t0: number; aya0: number }
+  /** aya2000: value at J2000 TT; t0: the epoch whose ecliptic the precession is measured in. */
+  | { kind: 'prec'; t0: number; aya2000: number }
   | { kind: 'star'; star: Star; lon: number }
   | { kind: 'star-ra'; star: Star; lon: number }
   | { kind: 'galequ'; lon: number };
 
-const P = (aya0: number, t0 = J2000): Def => ({ kind: 'prec', t0, aya0 });
+const P = (aya2000: number, t0 = J2000): Def => ({ kind: 'prec', t0, aya2000 });
 
-/** [mode, name, definition]. Precession values are the ayanamsa at J2000 TT. */
+/**
+ * [mode, name, definition]. Precession-based modes give the ayanamsa at J2000
+ * TT and the defining epoch of each system (e.g. 1956 for Lahiri, 499 for
+ * the Suryasiddhanta, 100 BC for the Babylonian systems).
+ */
 const MODES: Array<[number, string, Def]> = [
-  [0, 'Fagan/Bradley', P(24.740299966181)],
-  [1, 'Lahiri', P(23.857092325455)],
-  [2, 'De Luce', P(27.815752807481)],
-  [3, 'Raman', P(22.410791012073)],
-  [4, 'Usha/Shashi', P(20.057540999554)],
-  [5, 'Krishnamurti', P(23.760240012073)],
-  [6, 'Djwhal Khul', P(28.359678599555)],
-  [7, 'Yukteshwar', P(22.478802999554)],
-  [8, 'J.N. Bhasin', P(22.762136999555)],
-  [9, 'Babylonian/Kugler 1', P(23.53363990047)],
-  [10, 'Babylonian/Kugler 2', P(24.93363990047)],
-  [11, 'Babylonian/Kugler 3', P(25.78363990047)],
-  [12, 'Babylonian/Huber', P(24.73363990047)],
-  [13, 'Babylonian/Eta Piscium', P(24.522527972896)],
-  [14, 'Babylonian/Aldebaran = 15 Tau', P(24.75892392047)],
-  [15, 'Hipparchos', P(20.247788131861)],
-  [16, 'Sassanian', P(19.992959400184)],
+  [0, 'Fagan/Bradley', P(24.740299966181, 2433282.5)],
+  [1, 'Lahiri', P(23.857092325455, 2435534.5)],
+  [2, 'De Luce', P(27.815752807481, 1721047.5)],
+  [3, 'Raman', P(22.410791012073, 2415020.5)],
+  [4, 'Usha/Shashi', P(20.057540999554, 2415020.5)],
+  [5, 'Krishnamurti', P(23.760240012073, 2415020.5)],
+  [6, 'Djwhal Khul', P(28.359678599555, 2415020.5)],
+  [7, 'Yukteshwar', P(22.478802999554, 2415020.5)],
+  [8, 'J.N. Bhasin', P(22.762136999555, 2415020.5)],
+  [9, 'Babylonian/Kugler 1', P(23.53363990047, 1684532.5)],
+  [10, 'Babylonian/Kugler 2', P(24.93363990047, 1684532.5)],
+  [11, 'Babylonian/Kugler 3', P(25.78363990047, 1684532.5)],
+  [12, 'Babylonian/Huber', P(24.73363990047, 1684532.5)],
+  [13, 'Babylonian/Eta Piscium', P(24.522527972896, 1673935.5)],
+  [14, 'Babylonian/Aldebaran = 15 Tau', P(24.75892392047, 1684532.5)],
+  [15, 'Hipparchos', P(20.247788131861, 1674485.5)],
+  [16, 'Sassanian', P(19.992959400184, 1927127.5)],
   [17, 'Galact. Center = 0 Sag', { kind: 'star', star: STARS.galcenter, lon: 240 }],
   [18, 'J2000', P(0, J2000)],
-  [19, 'J1900', P(0, J1900)],
-  [20, 'B1950', P(0, B1950)],
-  [21, 'Suryasiddhanta', P(20.895058854555)],
-  [22, 'Suryasiddhanta, mean Sun', P(20.680424904555)],
-  [23, 'Aryabhata', P(20.895059741112)],
-  [24, 'Aryabhata, mean Sun', P(20.657427361112)],
-  [25, 'SS Revati', P(20.103388394555)],
-  [26, 'SS Citra', P(23.005763294555)],
+  [19, 'J1900', P(1.396580999554, J1900)],
+  [20, 'B1950', P(0.698370129142, B1950)],
+  [21, 'Suryasiddhanta', P(20.895058854555, 1903342.5)],
+  [22, 'Suryasiddhanta, mean Sun', P(20.680424904555, 1903342.5)],
+  [23, 'Aryabhata', P(20.895059741112, 1903342.5)],
+  [24, 'Aryabhata, mean Sun', P(20.657427361112, 1903342.5)],
+  [25, 'SS Revati', P(20.103388394555, 1903342.5)],
+  [26, 'SS Citra', P(23.005763294555, 1903342.5)],
   [27, 'True Citra', { kind: 'star', star: STARS.spica, lon: 180 }],
   [28, 'True Revati', { kind: 'star', star: STARS.revati, lon: 359 + 50 / 60 }],
   [29, 'True Pushya (PVRN Rao)', { kind: 'star', star: STARS.pushya, lon: 106 }],
   [30, 'Galactic Center (Gil Brand)', { kind: 'star', star: STARS.galcenter, lon: 244.376947 }],
-  [31, 'Galactic Equator (IAU1958)', { kind: 'galequ', lon: 239.999948 }],
-  [32, 'Galactic Equator', { kind: 'galequ', lon: 240.052868 }],
-  [33, 'Galactic Equator mid-Mula', { kind: 'galequ', lon: 233.386201 }],
-  [34, 'Skydram (Mardyks)', P(30.017793876738)],
+  [31, 'Galactic Equator (IAU1958)', { kind: 'galequ', lon: 240.000052 }],
+  [32, 'Galactic Equator', { kind: 'galequ', lon: 239.947132 }],
+  [33, 'Galactic Equator mid-Mula', { kind: 'galequ', lon: 246.613799 }],
+  [34, 'Skydram (Mardyks)', P(30.017793876738, 2451074.5)],
   [35, 'True Mula (Chandra Hari)', { kind: 'star', star: STARS.mula, lon: 240 }],
   [36, 'Dhruva/Gal.Center/Mula (Wilhelm)', { kind: 'star-ra', star: STARS.galcenter, lon: 246 + 40 / 60 }],
-  [37, 'Aryabhata 522', P(20.575846984989)],
-  [38, 'Babylonian/Britton', P(24.615752807481)],
+  [37, 'Aryabhata 522', P(20.575846984989, 1911767.5)],
+  [38, 'Babylonian/Britton', P(24.615752807481, 1721047.5)],
   [39, '"Vedic"/Sheoran', { kind: 'star', star: STARS.pushya, lon: 103.492639 }],
   [40, 'Cochrane (Gal.Center = 0 Cap)', { kind: 'star', star: STARS.galcenter, lon: 270 }],
-  [41, 'Galactic Equator (Fiorenza)', P(25.000019094099)],
-  [42, 'Vettius Valens', P(22.79560932751)],
-  [43, 'Lahiri 1940', P(23.842323232073)],
-  [44, 'Lahiri VP285', P(23.86348120239)],
-  [45, 'Krishnamurti-Senthilathiban', P(23.780364956663)],
-  [46, 'Lahiri ICRC', P(23.856788988032)],
+  [41, 'Galactic Equator (Fiorenza)', P(25.000019094099, 2451544.5)],
+  [42, 'Vettius Valens', P(22.79560932751, 1775815.5)],
+  [43, 'Lahiri 1940', P(23.842323232073, 2415020.5)],
+  [44, 'Lahiri VP285', P(23.86348120239, 1825150.5)],
+  [45, 'Krishnamurti-Senthilathiban', P(23.780364956663, 1827430.5)],
+  [46, 'Lahiri ICRC', P(23.856788988032, 2435534.5)],
 ];
 
 const BY_MODE = new Map(MODES.map(([m, name, def]) => [m, { name, def }]));
@@ -106,8 +111,8 @@ export function isValidMode(mode: number): boolean {
   return BY_MODE.has(mode) || mode === SE_SIDM_USER;
 }
 
+/** Name of a predefined mode; null for anything else (sweph throws then). */
 export function ayanamsaName(mode: number): string | null {
-  if (mode === SE_SIDM_USER) return 'User-defined';
   return BY_MODE.get(mode)?.name ?? null;
 }
 
@@ -139,8 +144,10 @@ function starEquatorOfDate(star: Star, tt: number): Vec3 {
 
 function computeDef(def: Def, tt: number): number {
   switch (def.kind) {
-    case 'prec':
-      return def.aya0 - equinoxLongitudeInEclipticOf(tt, def.t0);
+    case 'prec': {
+      const ayaT0 = def.aya2000 + equinoxLongitudeInEclipticOf(J2000, def.t0);
+      return ayaT0 - equinoxLongitudeInEclipticOf(tt, def.t0);
+    }
     case 'star': {
       const e = equToEcl(starEquatorOfDate(def.star, tt), meanObliquity(tt));
       return toPolar(e)[0] * RAD - def.lon;

@@ -26,9 +26,10 @@ export function set_jpl_file(file: string): void {
 }
 
 export function set_sid_mode(sid_mode: number, t0: number, ayan_t0: number): void {
-  const mode = sid_mode & 0xff;
+  let mode = sid_mode & 0xff;
   const bits = sid_mode & ~0xff;
-  if (!isValidMode(mode)) throw new TypeError('Invalid ayanamsa');
+  // Like sweph, an unknown mode silently falls back to Fagan/Bradley.
+  if (!isValidMode(mode)) mode = 0;
   let tt0 = t0;
   if (mode === 255 && (bits & SE_SIDBIT_USER_UT)) tt0 = t0 + deltat(t0);
   state.sid = { mode, bits, t0: tt0, ayanT0: ayan_t0 };

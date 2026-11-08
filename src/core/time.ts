@@ -86,12 +86,17 @@ const USNO_END_YEAR = USNO_START_YEAR + (USNO_MONTHLY.length - 1) / 12;
 const USNO_LAST = USNO_MONTHLY[USNO_MONTHLY.length - 1]!;
 const USNO_SLOPE = (USNO_LAST - USNO_MONTHLY[USNO_MONTHLY.length - 13]!); // s per year
 
-// Before the spline: the long-term parabola, shifted to join the spline, plus a
-// small quadratic term for the tidal acceleration of the Moon used by modern
-// ephemerides.
-const PAST_TIDAL = -0.0456;
-const PAST_U0 = (SPLINE_START - 1825) / 100;
+// Before the spline: the long-term parabola, shifted to join the spline.
 const PAST_OFFSET = smhSpline(SPLINE_START) - smhParabola(SPLINE_START);
+
+/**
+ * Tidal correction before 1955. Historical Delta T depends on the Moon's
+ * tidal acceleration assumed by the ephemeris. The standard adjustment is
+ * -0.91072 * (ndot - ndot0) * ((y - 1955) / 100)^2 seconds; this coefficient
+ * corresponds to the ndot of the DE43x ephemerides.
+ */
+const TIDAL_COEF = 7.83e-6;
+const tidal = (y: number) => (y < 1955 ? TIDAL_COEF * (y - 1955) * (y - 1955) : 0);
 
 // After the observations: blend from the last observed value into the parabola
 // with a linear correction. Any future Delta T is a prediction.
@@ -110,11 +115,8 @@ function hermite(y: number, y0: number, v0: number, s0: number, y1: number, v1: 
 
 /** Delta T = TT - UT in seconds for a decimal year. */
 export function deltaTSecondsForYear(y: number): number {
-  if (y < SPLINE_START) {
-    const u = (y - 1825) / 100;
-    return smhParabola(y) + PAST_OFFSET + PAST_TIDAL * (u * u - PAST_U0 * PAST_U0);
-  }
-  if (y < USNO_START_YEAR) return smhSpline(y);
+  if (y < SPLINE_START) return smhParabola(y) + PAST_OFFSET + tidal(y);
+  if (y < USNO_START_YEAR) return smhSpline(y) + tidal(y);
   if (y <= USNO_END_YEAR) {
     const x = (y - USNO_START_YEAR) * 12;
     const i = Math.min(Math.floor(x), USNO_MONTHLY.length - 2);

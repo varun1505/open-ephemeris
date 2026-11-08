@@ -1,14 +1,13 @@
 /**
  * Reference frames: precession, nutation, obliquity, sidereal time.
  *
- * Precession uses the IAU 2006 (P03) Fukushima-Williams angles, which include
- * the ICRS frame bias. Nutation uses the IAU 2000B series as truncated by
- * Astronomy Engine. Formulas come from the IERS Conventions 2010 and
- * Capitaine et al. (2003).
+ * Precession: the long-term model of Vondrak, Capitaine & Wallace (2011),
+ * with ICRS frame bias (valid for +-200,000 years). Nutation: IAU 2000B.
+ * Obliquity and sidereal time: IAU 2006 (Capitaine et al. 2003).
  */
 
-import * as AE from 'astronomy-engine';
 import { ARCSEC, DEG, J2000, Mat3, Vec3, degnorm, mxm, mxv, mtxv, rotX, rotZ } from './math.ts';
+import { ltpb, nut00b } from './erfa.ts';
 
 const cent = (tt: number) => (tt - J2000) / 36525;
 
@@ -18,8 +17,8 @@ export function meanObliquity(tt: number): number {
   return (84381.406 + t * (-46.836769 + t * (-0.0001831 + t * (0.0020034 + t * (-0.000000576 + t * -0.0000000434))))) * ARCSEC;
 }
 
-/** Fukushima-Williams angles, radians. */
-function fwAngles(tt: number) {
+/** Fukushima-Williams angles (IAU 2006), radians. Kept for reference and tests. */
+export function fwAngles(tt: number) {
   const t = cent(tt);
   const gamb = (-0.052928 + t * (10.556378 + t * (0.4932044 + t * (-0.00031238 + t * (-0.000002788 + t * 0.000000026))))) * ARCSEC;
   const phib = (84381.412819 + t * (-46.811016 + t * (0.0511268 + t * (0.00053289 + t * (-0.00000044 + t * -0.0000000176))))) * ARCSEC;
@@ -27,13 +26,24 @@ function fwAngles(tt: number) {
   return { gamb, phib, psib, epsa: meanObliquity(tt) };
 }
 
+/** IAU 2006 bias-precession matrix (Fukushima-Williams). */
+export function precessionMatrixP03(tt: number): Mat3 {
+  const { gamb, phib, psib, epsa } = fwAngles(tt);
+  return mxm(rotX(-epsa), mxm(rotZ(-psib), mxm(rotX(phib), rotZ(gamb))));
+}
+
+const precCache = { tt: NaN, m: null as Mat3 | null };
+
 /**
  * Bias-precession matrix: rotates a vector from the ICRS (J2000 mean equator)
  * to the mean equator and equinox of date.
  */
 export function precessionMatrix(tt: number): Mat3 {
-  const { gamb, phib, psib, epsa } = fwAngles(tt);
-  return mxm(rotX(-epsa), mxm(rotZ(-psib), mxm(rotX(phib), rotZ(gamb))));
+  if (precCache.tt !== tt || !precCache.m) {
+    precCache.tt = tt;
+    precCache.m = ltpb(tt);
+  }
+  return precCache.m;
 }
 
 const nutCache = { tt: NaN, dpsi: 0, deps: 0 };
@@ -41,11 +51,10 @@ const nutCache = { tt: NaN, dpsi: 0, deps: 0 };
 /** Nutation in longitude and obliquity, radians. */
 export function nutation(tt: number): { dpsi: number; deps: number } {
   if (nutCache.tt !== tt) {
-    const time = AE.AstroTime.FromTerrestrialTime(tt - J2000);
-    const tilt = AE.e_tilt(time);
+    const [dpsi, deps] = nut00b(tt);
     nutCache.tt = tt;
-    nutCache.dpsi = tilt.dpsi * ARCSEC;
-    nutCache.deps = tilt.deps * ARCSEC;
+    nutCache.dpsi = dpsi;
+    nutCache.deps = deps;
   }
   return { dpsi: nutCache.dpsi, deps: nutCache.deps };
 }

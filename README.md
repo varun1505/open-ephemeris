@@ -67,12 +67,14 @@ For astrology, 20″ is a few seconds of time at the ascendant. It is far below 
 ```ts
 import { setEngine, type EphemerisEngine } from 'open-sweph';
 
+// All vectors: ICRS (J2000 equator), geometric, AU and AU/day, at a TT Julian day.
 const myEngine: EphemerisEngine = {
   name: 'my-engine',
-  bodies: new Set(['Sun', 'Moon', 'Mercury', /* ... */]),
+  bodies: new Set(['Sun', 'Moon', 'Mercury', 'Venus', 'Earth', 'Mars', 'Jupiter', 'Saturn', 'Uranus', 'Neptune', 'Pluto']),
   range: [startJdTT, endJdTT],
-  barycentric(body, tt) { /* return { pos: [x,y,z] AU, vel: [vx,vy,vz] AU/day } in ICRS */ },
-  geocentricMoon(tt) { /* same, Earth-centred */ },
+  heliocentric(body, tt) { /* { pos: [x, y, z], vel: [vx, vy, vz] }; zero for the Sun */ },
+  sunBarycentric(tt) { /* the Sun relative to the solar system barycentre */ },
+  geocentricMoon(tt) { /* the Moon relative to the Earth */ },
 };
 setEngine(myEngine);
 ```

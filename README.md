@@ -165,7 +165,12 @@ Other modules (worst case vs sweph):
 ### Known differences
 
 - **Asteroids, Chiron, Pholus, and bodies 15–20 and 10000+** need asteroid data. The default engine has none, so these return `flag: -1` with an error message, as `sweph` does when an asteroid file is missing.
-- **Interpolated apogee/perigee (21, 22)** use fitted series. For 1800–2150 they are within 80″ (apogee) and 400″ (perigee) of sweph. Outside 1800–2400 they get worse. **Planetary moons (9000+)** are not supported. Fictitious bodies 40–54 (Uranian planets etc.) are supported, within 20″ of sweph for 1800–2200.
+- **Interpolated apogee/perigee (21, 22)** use fitted series. For 1800–2150 they are within 80″ (apogee) and 400″ (perigee) of sweph. Outside 1800–2400 they get worse. **Planetary moons (9000+)** are not supported.
+- **Fictitious bodies 40–54** use orbits from the original publications, so they differ from sweph by different amounts (1800–2200):
+  - Uranian planets 40–47 (Neely 1980): 10–60″
+  - Harrington (1988): exact
+  - Adams (1846): 2′. Le Verrier (1846): 6′. Lowell (1915): 30′
+  - Isis-Transpluto, Nibiru and Pickering have no usable published orbit. They use orbits fitted to conventional positions, within 20″
 - **Sidereal time outside 1850–2050**: `sweph` switches to its own long-term model. open-ephemeris uses the IAU 2006 model at all dates. They differ by 0.13 s in 2050–2100 and by more in antiquity, which moves house cusps for ancient dates.
 - `SE_SIDBIT_SSY_PLANE` is not supported yet. `SE_SIDBIT_ECL_DATE` and `SE_SIDBIT_NO_PREC_OFFSET` are treated like the default; they change results by under 0.2″.
 - **House system 'J' (Savard-A)** is not implemented. It returns `flag: -1` and Porphyry cusps.

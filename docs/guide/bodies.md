@@ -58,7 +58,7 @@ Numbers 40 to 54 are hypothetical planets. The Hamburg School (Uranian astrology
 | `SE_ISIS` | 48 | Isis-Transpluto |
 | `SE_NIBIRU` … `SE_PLUTO_PICKERING` | 49 – 54 | Other hypothetical bodies |
 
-They agree with sweph to within 20″ for 1800–2200.
+Their orbits come from the original publications, so they differ from sweph by different amounts for 1800–2200: the Uranian planets 40–47 by 10–60″, Harrington not at all, Adams by 2′, Le Verrier by 6′ and Lowell by 30′. Isis-Transpluto, Nibiru and Pickering have no usable published orbit and stay within 20″.
 
 ## What is not supported
 

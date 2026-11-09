@@ -116,7 +116,29 @@ describe('calc output modes', () => {
 });
 
 describe('fictitious bodies 40-54', () => {
-  it('positions within 20" (1800-2200) and identical flags', () => {
+  // Our orbits come from the published elements cited in
+  // src/core/fictitious.ts, not from sweph, so they differ from sweph's
+  // values. Each tolerance is set just above the worst difference measured
+  // (25 dates per range): [longitude " 1800-2200, relative distance
+  // 1800-2200, longitude " 1000-3000].
+  const tol: Record<number, [number, number, number]> = {
+    // Neely 1980, in the fixed 1900.0 frame with rigorous precession; sweph
+    // follows the same elements but reduces them to date differently.
+    40: [30, 4e-6, 110], 41: [25, 3e-6, 80], 42: [20, 2e-6, 65], 43: [65, 5e-5, 230],
+    44: [15, 1e-6, 50], 45: [15, 1e-6, 50], 46: [15, 1e-6, 45], 47: [12, 1e-6, 40],
+    // Still fitted: no published elements found for Transpluto and Nibiru.
+    48: [8, 1e-5, 10], 49: [3, 4e-6, 8],
+    // Harrington 1988: same elements as sweph.
+    50: [1, 2e-7, 1],
+    // Le Verrier 1846 and Adams 1846 (hypothesis II): about 6' and 2'.
+    51: [400, 4e-4, 1400], 52: [120, 3e-4, 750],
+    // Lowell 1915: about half a degree.
+    53: [1900, 3e-3, 1900],
+    // Pickering: still fitted. No published Pickering orbit matches the
+    // conventional one (see src/core/fictitious.ts).
+    54: [20, 5e-5, 90],
+  };
+  it('positions within the per-body tolerance (1800-2200) and identical flags', () => {
     for (const f of [S, S | C.SEFLG_HELCTR, S | C.SEFLG_EQUATORIAL, S | C.SEFLG_SIDEREAL]) {
       both('set_sid_mode', C.SE_SIDM_LAHIRI, 0, 0);
       for (let b = 40; b <= 54; b++) for (const jd of sampleJd(25, 1800, 2200)) {
@@ -124,14 +146,14 @@ describe('fictitious bodies 40-54', () => {
         // sweph reports SWIEPH or MOSEPH here depending on whether its planet
         // file happens to be open already; compare the other bits.
         expect(o.flag & ~7, `${b} ${f}`).toBe(r.flag & ~7);
-        expect(Math.abs(arcsec(o.data[0], r.data[0])), `${b} ${f} ${jd}`).toBeLessThan(20);
-        expect(Math.abs(o.data[2] - r.data[2]) / r.data[2]).toBeLessThan(1e-4);
+        expect(Math.abs(arcsec(o.data[0], r.data[0])), `${b} ${f} ${jd}`).toBeLessThan(tol[b]![0]);
+        expect(Math.abs(o.data[2] - r.data[2]) / r.data[2], `${b} ${f} ${jd}`).toBeLessThan(tol[b]![1]);
       }
     }
   });
-  it('within 90" over AD 1000-3000', () => {
+  it('within the per-body tolerance over AD 1000-3000', () => {
     for (let b = 40; b <= 54; b++) for (const jd of sampleJd(25, 1000, 3000)) {
-      expect(Math.abs(arcsec(ours.calc(jd, b, S).data[0], ref.calc(jd, b, S).data[0]))).toBeLessThan(90);
+      expect(Math.abs(arcsec(ours.calc(jd, b, S).data[0], ref.calc(jd, b, S).data[0])), `${b} ${jd}`).toBeLessThan(tol[b]![2]);
     }
   });
   it('55+ are unknown, like sweph without a seorbel.txt entry', () => {

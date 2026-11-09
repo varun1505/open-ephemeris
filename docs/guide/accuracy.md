@@ -19,7 +19,8 @@ Every function is tested against the real `sweph`, running with its full `.se1` 
 | True node | under 25″ |
 | Osculating apogee | under 800″ (it is very sensitive to the Moon model) |
 | Interpolated apogee / perigee, 1800–2150 | 80″ / 400″ |
-| Uranian bodies (40–54), 1800–2200 | under 20″ |
+| Uranian planets (40–47), 1800–2200 | 10–60″ |
+| Other hypothetical bodies (48–54), 1800–2200 | from exact (Harrington) to 30′ (Lowell). See [Bodies](/guide/bodies) |
 | All 47 ayanamsas | under 0.01″ (precession-based); under 0.1″ (star-based, AD 1000–3000) |
 | Fixed stars | 0.003″ with your own `sefstars.txt`; 0.07″ with the built-in catalogue |
 

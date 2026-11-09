@@ -1,0 +1,2 @@
+Mars from the Earth: max 2.6759  min 0.3729  now 2.4238
+Mars from the Sun:   max 1.6658  min 1.3815  now 1.4807

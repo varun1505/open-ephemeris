@@ -1,0 +1,3 @@
+automatic: 69.18 s
+fixed:     70.00 s
+automatic: 69.18 s

@@ -1,0 +1,5 @@
+Sun ecliptic  lon/lat: 0.3681 0.0001
+Sun equatorial RA/dec: 0.3377 0.1465
+calc_ut EQUATORIAL:    0.3377 0.1465
+back to ecliptic:      0.3681 0.0001
+RA speed, dec speed (deg/day): 0.9113 0.3951

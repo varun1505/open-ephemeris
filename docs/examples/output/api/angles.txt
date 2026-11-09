@@ -1,0 +1,11 @@
+degnorm(-30)          = 330
+degnorm(725)          = 5
+radnorm(-1)           = 5.283185
+difdegn(10, 350)      = 20
+difdegn(350, 10)      = 340
+difdeg2n(10, 350)     = 20
+difdeg2n(350, 10)     = -20
+difrad2n(0.1, 6.2)    = 0.183185
+deg_midp(350, 20)     = 5
+rad_midp(6.2, 0.2)    = 0.058407
+d2l(2.5), d2l(-2.5)   = 3 -3

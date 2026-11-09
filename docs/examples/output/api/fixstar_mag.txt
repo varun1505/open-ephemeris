@@ -1,0 +1,6 @@
+Sirius,alCMa       magnitude -1.46
+Canopus,alCar      magnitude -0.72
+Spica,alVir        magnitude 0.98
+Regulus,alLeo      magnitude 1.35
+Polaris,alUMi      magnitude 2.02
+{ flag: 0, error: '', name: 'Betelgeuse,alOri', data: 0.5 }

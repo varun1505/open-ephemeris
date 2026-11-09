@@ -1,0 +1,4 @@
+ascending  2025-01-05 19:45:24 UTC  lon 0.433  lat 1.1e-10
+descending 2025-01-19 01:47:54 UTC  lon 179.126  lat -1.3e-10
+ascending  2025-02-01 22:04:37 UTC  lon 358.154  lat 2.3e-10
+descending 2025-02-15 06:54:12 UTC  lon 177.566  lat 1.5e-10

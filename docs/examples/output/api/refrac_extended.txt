@@ -1,0 +1,4 @@
+apparent altitude: 0.4321
+extended: [ '0.0000', '0.4321', '0.4321', '-0.8900' ]
+  [0] true altitude, [1] apparent altitude, [2] refraction, [3] dip of the horizon
+true -0.5° -> apparent 0.0054 (dip is -0.8900)

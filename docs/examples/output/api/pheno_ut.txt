@@ -1,0 +1,4 @@
+Moon     phase angle   55.90  lit  78.0%  elongation 123.97  diameter  1771.5"  mag -11.15
+Venus    phase angle   56.13  lit  77.9%  elongation  37.47  diameter    14.1"  mag -4.04
+Jupiter  phase angle   10.25  lit  99.2%  elongation 115.54  diameter    43.0"  mag -2.59
+Venus via pheno (TT): -4.04

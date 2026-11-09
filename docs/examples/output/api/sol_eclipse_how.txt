@@ -1,0 +1,7 @@
+Visible: true  total: true
+Fraction of Sun diameter covered: 1.0123
+Moon/Sun diameter ratio: 1.0568
+Fraction of Sun disc covered: 1.1168
+Sun azimuth: 7.64  altitude: 64.63
+Magnitude: 1.0568
+Saros series: 139  member: 30

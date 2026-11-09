@@ -1,0 +1,22 @@
+    0 Sun                        280.8138
+    1 Moon                       293.9133
+    2 Mercury                    259.8703
+    3 Venus                      327.7123
+    4 Mars                       121.9173
+    5 Jupiter                    73.2148
+    6 Saturn                     344.5224
+    7 Uranus                     53.6354
+    8 Neptune                    357.3010
+    9 Pluto                      301.0645
+   10 mean Node                  1.4974
+   11 true Node                  0.8744
+   12 mean Apogee                200.5625
+   13 osc. Apogee                187.5409
+   14 Earth                      0.0000
+   15 Chiron                     error: SwissEph file 'seas_18.se1' not found (open-ephemeris: asteroids need an engine with asteroid data)
+   17 Ceres                      error: SwissEph file 'seas_18.se1' not found (open-ephemeris: asteroids need an engine with asteroid data)
+   21 intp. Apogee               199.6375
+   22 intp. Perigee              39.7071
+   40 Cupido                     278.0167
+   48 Isis-Transpluto            154.5354
+10433 433: not found (asteroid)  error: SwissEph file 'se00433s.se1' not found (open-ephemeris: asteroids need an engine with asteroid data)

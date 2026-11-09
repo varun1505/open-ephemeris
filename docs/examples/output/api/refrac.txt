@@ -1,0 +1,6 @@
+true  0° -> apparent 0.4762°
+true  1° -> apparent 1.3573°
+true  5° -> apparent 5.1589°
+true 20° -> apparent 20.0434°
+true 45° -> apparent 45.0159°
+apparent 0.5° -> true 0.0284°

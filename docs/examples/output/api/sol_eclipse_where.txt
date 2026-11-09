@@ -1,0 +1,5 @@
+Time: 2024-04-08 18:17:25 UTC
+Central line point: lon -104.168 lat 25.291
+Magnitude there: 1.0575
+Fraction of solar diameter covered: 1.0288
+Total? true

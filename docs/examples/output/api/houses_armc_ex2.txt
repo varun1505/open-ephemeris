@@ -1,0 +1,2 @@
+ascendant: 187.9888 speed 288.16
+cusp 11:   134.6459 speed 319.08

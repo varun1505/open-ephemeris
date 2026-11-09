@@ -1,0 +1,17 @@
+{
+  "name": "open-ephemeris-docs",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vitepress dev",
+    "build": "vitepress build",
+    "preview": "vitepress preview",
+    "examples": "node examples/run-all.mjs"
+  },
+  "dependencies": {
+    "open-ephemeris": "file:.."
+  },
+  "devDependencies": {
+    "vitepress": "^1.6.4"
+  }
+}

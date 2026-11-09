@@ -1,0 +1,6 @@
+flag      258
+longitude 51.2048
+latitude  -1.9270
+distance  0.945093 AU
+speed     0.5771 deg/day
+retrograde? false

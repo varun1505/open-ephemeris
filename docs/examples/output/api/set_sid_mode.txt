@@ -1,0 +1,6 @@
+Lahiri       Sun: 255.8481
+Raman        Sun: 257.2944
+User         aya: 23.8338
+User         Sun: 256.2052
+User (UT t0) aya: 23.8338
+Tropical     Sun: 280.0390

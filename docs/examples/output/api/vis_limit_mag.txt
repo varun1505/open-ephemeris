@@ -1,0 +1,6 @@
+Faintest visible magnitude there: 7.11
+Sirius magnitude: -1.46 -> visible
+Sirius alt/az: 35.69 145.62
+Sun alt/az: -62.55 277.87  Moon alt/az: -40.88 264.14
+Night vision used (flag 1)? true
+At 08:00 UTC: -2 object is below local horizon

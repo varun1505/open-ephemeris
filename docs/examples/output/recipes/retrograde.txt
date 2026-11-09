@@ -1,0 +1,12 @@
+Mercury in 2027:
+   stations retrograde  2027-02-09 17:36 UTC  at 335.98°
+   stations direct      2027-03-03 12:35 UTC  at 320.92°
+   stations retrograde  2027-06-10 18:18 UTC  at 96.36°
+   stations direct      2027-07-04 19:40 UTC  at 87.47°
+   stations retrograde  2027-10-07 14:40 UTC  at 214.93°
+   stations direct      2027-10-28 14:10 UTC  at 199.31°
+Venus in 2027:
+   no stations
+Mars in 2027:
+   stations retrograde  2027-01-10 13:01 UTC  at 160.43°
+   stations direct      2027-04-01 14:11 UTC  at 140.93°

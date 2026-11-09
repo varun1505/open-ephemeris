@@ -1,0 +1,49 @@
+| Number | Constant | Name | Value on 2000-01-01 |
+|---|---|---|---|
+| 0 | `SE_SIDM_FAGAN_BRADLEY` | Fagan/Bradley | 24.7403° |
+| 1 | `SE_SIDM_LAHIRI` | Lahiri | 23.8571° |
+| 2 | `SE_SIDM_DELUCE` | De Luce | 27.8157° |
+| 3 | `SE_SIDM_RAMAN` | Raman | 22.4108° |
+| 4 | `SE_SIDM_USHASHASHI` | Usha/Shashi | 20.0575° |
+| 5 | `SE_SIDM_KRISHNAMURTI` | Krishnamurti | 23.7602° |
+| 6 | `SE_SIDM_DJWHAL_KHUL` | Djwhal Khul | 28.3597° |
+| 7 | `SE_SIDM_YUKTESHWAR` | Yukteshwar | 22.4788° |
+| 8 | `SE_SIDM_JN_BHASIN` | J.N. Bhasin | 22.7621° |
+| 9 | `SE_SIDM_BABYL_KUGLER1` | Babylonian/Kugler 1 | 23.5336° |
+| 10 | `SE_SIDM_BABYL_KUGLER2` | Babylonian/Kugler 2 | 24.9336° |
+| 11 | `SE_SIDM_BABYL_KUGLER3` | Babylonian/Kugler 3 | 25.7836° |
+| 12 | `SE_SIDM_BABYL_HUBER` | Babylonian/Huber | 24.7336° |
+| 13 | `SE_SIDM_BABYL_ETPSC` | Babylonian/Eta Piscium | 24.5225° |
+| 14 | `SE_SIDM_ALDEBARAN_15TAU` | Babylonian/Aldebaran = 15 Tau | 24.7589° |
+| 15 | `SE_SIDM_HIPPARCHOS` | Hipparchos | 20.2478° |
+| 16 | `SE_SIDM_SASSANIAN` | Sassanian | 19.9929° |
+| 17 | `SE_SIDM_GALCENT_0SAG` | Galact. Center = 0 Sag | 26.8460° |
+| 18 | `SE_SIDM_J2000` | J2000 | 360.0000° |
+| 19 | `SE_SIDM_J1900` | J1900 | 1.3966° |
+| 20 | `SE_SIDM_B1950` | B1950 | 0.6984° |
+| 21 | `SE_SIDM_SURYASIDDHANTA` | Suryasiddhanta | 20.8950° |
+| 22 | `SE_SIDM_SURYASIDDHANTA_MSUN` | Suryasiddhanta, mean Sun | 20.6804° |
+| 23 | `SE_SIDM_ARYABHATA` | Aryabhata | 20.8950° |
+| 24 | `SE_SIDM_ARYABHATA_MSUN` | Aryabhata, mean Sun | 20.6574° |
+| 25 | `SE_SIDM_SS_REVATI` | SS Revati | 20.1034° |
+| 26 | `SE_SIDM_SS_CITRA` | SS Citra | 23.0057° |
+| 27 | `SE_SIDM_TRUE_CITRA` | True Citra | 23.8399° |
+| 28 | `SE_SIDM_TRUE_REVATI` | True Revati | 20.0452° |
+| 29 | `SE_SIDM_TRUE_PUSHYA` | True Pushya (PVRN Rao) | 22.7270° |
+| 30 | `SE_SIDM_GALCENT_RGILBRAND` | Galactic Center (Gil Brand) | 22.4691° |
+| 31 | `SE_SIDM_GALEQU_IAU1958` | Galactic Equator (IAU1958) | 30.0232° |
+| 32 | `SE_SIDM_GALEQU_TRUE` | Galactic Equator | 30.0761° |
+| 33 | `SE_SIDM_GALEQU_MULA` | Galactic Equator mid-Mula | 23.4094° |
+| 34 | `SE_SIDM_GALALIGN_MARDYKS` | Skydram (Mardyks) | 30.0178° |
+| 35 | `SE_SIDM_TRUE_MULA` | True Mula (Chandra Hari) | 24.5799° |
+| 36 | `SE_SIDM_GALCENT_MULA_WILHELM` | Dhruva/Gal.Center/Mula (Wilhelm) | 20.0392° |
+| 37 | `SE_SIDM_ARYABHATA_522` | Aryabhata 522 | 20.5758° |
+| 38 | `SE_SIDM_BABYL_BRITTON` | Babylonian/Britton | 24.6157° |
+| 39 | `SE_SIDM_TRUE_SHEORAN` | "Vedic"/Sheoran | 25.2344° |
+| 40 | `SE_SIDM_GALCENT_COCHRANE` | Cochrane (Gal.Center = 0 Cap) | 356.8460° |
+| 41 | `SE_SIDM_GALEQU_FIORENZA` | Galactic Equator (Fiorenza) | 25.0000° |
+| 42 | `SE_SIDM_VALENS_MOON` | Vettius Valens | 22.7956° |
+| 43 | `SE_SIDM_LAHIRI_1940` | Lahiri 1940 | 23.8423° |
+| 44 | `SE_SIDM_LAHIRI_VP285` | Lahiri VP285 | 23.8635° |
+| 45 | `SE_SIDM_KRISHNAMURTI_VP291` | Krishnamurti-Senthilathiban | 23.7803° |
+| 46 | `SE_SIDM_LAHIRI_ICRC` | Lahiri ICRC | 23.8568° |

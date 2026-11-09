@@ -1,0 +1,2 @@
+ecliptic longitude 167.4188 latitude 1.5989
+right ascension    169.0551 declination 6.4433

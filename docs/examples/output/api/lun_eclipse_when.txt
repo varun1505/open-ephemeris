@@ -1,0 +1,12 @@
+Total lunar eclipse
+  penumbral start 2025-03-14 03:57:28 UTC
+  partial start   2025-03-14 05:09:40 UTC
+  total start     2025-03-14 06:26:08 UTC
+  maximum         2025-03-14 06:58:48 UTC
+  total end       2025-03-14 07:31:29 UTC
+  partial end     2025-03-14 08:47:56 UTC
+  penumbral end   2025-03-14 10:00:14 UTC
+2025-03-14 06:58:48 UTC total
+2025-09-07 18:11:49 UTC total
+2026-03-03 11:33:46 UTC total
+2026-08-28 04:12:57 UTC partial

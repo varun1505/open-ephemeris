@@ -1,0 +1,9 @@
+  1 Lahiri                       24.206398
+  3 Raman                        22.760097
+  5 Krishnamurti                 24.109546
+  0 Fagan/Bradley                25.089606
+ 27 True Citra                   24.189034
+
+Sun tropical 280.813808  sidereal 256.607410  difference 24.206398
+User mode, 2000-01-01: 23.500000
+User mode, 2025-01-01: 23.849251

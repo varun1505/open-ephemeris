@@ -1,0 +1,8 @@
+sunrise                1990-8-15 00:37 UTC
+sun at meridian        1990-8-15 06:54 UTC
+sunset                 1990-8-15 13:10 UTC
+civil dusk (-6°)       1990-8-15 13:32 UTC
+sunrise, Hindu rule    1990-8-15 00:40 UTC
+moonrise               1990-8-15 20:10 UTC
+Sirius rises           1990-8-15 22:11 UTC
+Svalbard sunset in June: flag -2 - rise or set not found for planet 0

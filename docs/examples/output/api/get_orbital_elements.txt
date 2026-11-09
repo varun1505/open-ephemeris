@@ -1,0 +1,17 @@
+ 0 semi-major axis (AU)           1.523692
+ 1 eccentricity                   0.093329
+ 2 inclination (deg)              1.849277
+ 3 ascending node (deg)           49.595965
+ 4 argument of perihelion (deg)   286.501233
+ 5 longitude of perihelion (deg)  336.097198
+ 6 mean anomaly (deg)             19.358380
+ 7 true anomaly (deg)             23.336132
+ 8 eccentric anomaly (deg)        21.300895
+ 9 mean longitude (deg)           355.455579
+10 sidereal period (years)        1.880886
+11 mean daily motion (deg/day)    0.524033
+12 tropical period (years)        1.880824
+13 synodic period (days)          779.938517
+14 perihelion passage (JD TT)     2451508.058840
+15 perihelion distance (AU)       1.381487
+16 aphelion distance (AU)         1.665896

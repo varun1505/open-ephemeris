@@ -1,0 +1,3 @@
+flag      258
+longitude 132.9172
+distance  2.2100 AU

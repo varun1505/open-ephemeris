@@ -1,0 +1,20 @@
+Next solar eclipse seen from Mumbai: partial
+  first contact   2027-08-02 15:47
+  maximum         2027-08-02 16:41
+  last contact    2027-08-02 17:31
+  magnitude       0.428 (share of the Sun's diameter covered)
+  obscuration     31.9% of the Sun's area
+  saros series    136 member 38
+
+Next lunar eclipse seen from Mumbai: penumbral
+  penumbral start 2027-02-21 02:42
+  partial start   -
+  total start     -
+  maximum         2027-02-21 04:42
+  total end       -
+  partial end     -
+  penumbral end   2027-02-21 06:43
+  umbral magnitude 0.000
+
+Next total solar eclipse anywhere: 2027-08-02 15:36 IST
+  greatest eclipse at lon 33.15 lat 25.49

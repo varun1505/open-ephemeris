@@ -1,0 +1,5 @@
+10:00 IST is UTC { year: 1990, month: 8, day: 15, hour: 4, minute: 30, second: 0 }
+Julian day (UT) 2448118.6874988787
+23:30 EST is UTC { year: 2025, month: 1, day: 1, hour: 4, minute: 30, second: 0 }
+Back to IST { year: 1990, month: 8, day: 15, hour: 10, minute: 0, second: 0 }
+Formatted 1990-08-15 10:00:00

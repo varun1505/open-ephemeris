@@ -1,0 +1,7 @@
+    0 Sun
+    1 Moon
+   11 true Node
+   12 mean Apogee
+   40 Cupido
+10433 433: not found (asteroid)
+   99 name not found

@@ -1,0 +1,14 @@
+Spica,alVir flag 256
+  longitude 204.1734 latitude -2.0561
+  speed 1.305e-4 degrees per day
+  in 100 years: 205.5756
+Aldebaran,alTau
+Aldebaran,alTau
+Spica, Lahiri sidereal: 179.9826
+same result with fixstar(TT): 179.9826
+{
+  flag: -1,
+  error: 'star Nosuchstar not found',
+  name: 'Nosuchstar',
+  data: [ 0, 0, 0, 0, 0, 0 ]
+}

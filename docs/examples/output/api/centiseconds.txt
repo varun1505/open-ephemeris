@@ -1,0 +1,9 @@
+csnorm(-cs(10))           = 126000000 = 350 deg
+difcsn(cs(10), cs(350))   = 20 deg
+difcs2n(cs(350), cs(10))  = -20 deg
+csroundsec(lon)           = 44444400
+cs2degstr(lon)            = " 3°27'24"
+cs2lonlatstr(cs(77.59))   = 77E35'24
+cs2lonlatstr(cs(-33.87))  = 33S52'12
+cs2timestr(cs(13.5))      = 13:30:00
+cs2timestr(cs(13.5), true)= 13:30

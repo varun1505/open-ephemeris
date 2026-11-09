@@ -1,0 +1,6 @@
+Aldebaran,alTau
+error, swe_fixstar(): could not find star name aldeb
+Aldebaran,alTau
+Revati,zePsc
+fixstar_ut("1"):  Sirius,alCMa
+fixstar2_ut("1"): ,101Aqr

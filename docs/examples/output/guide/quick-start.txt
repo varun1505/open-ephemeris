@@ -1,0 +1,4 @@
+Sun longitude       142.1051
+Moon longitude      72.3628
+Ascendant           198.1800
+Midheaven (MC)      106.9890

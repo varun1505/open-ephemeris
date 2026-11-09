@@ -1,0 +1,4 @@
+Ecliptic    lon 2.5505  lat 0.4745
+Equatorial  RA  2.1516  dec 1.4496  (RA in hours: 0.1434)
+Horizontal  az  90.3082  alt 5.1322  apparent alt 5.2815
+Compass bearing (from north): 270.3082

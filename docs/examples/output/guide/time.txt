@@ -1,0 +1,21 @@
+julday 2000-01-01 12:00    2451545
+utc_to_jd flag             0
+  data[0] TT               2451545.0007428704
+  data[1] UT               2451545.0000041095
+Delta T in 2000 (seconds)  63.83
+Delta T in 1900 (seconds)  -1.95
+Delta T in 1000 (seconds)  1475
+revjul                     { year: 2023, month: 2, day: 24, hour: 18 }
+jdut1_to_utc               {
+  year: 2023,
+  month: 2,
+  day: 24,
+  hour: 18,
+  minute: 0,
+  second: 0.01516789197921753
+}
+utc_to_jd 2023-02-29       {
+  flag: -1,
+  error: 'invalid date: year = 2023, month = 2, day = 29',
+  data: [ 0, 0 ]
+}

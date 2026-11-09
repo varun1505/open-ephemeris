@@ -1,0 +1,12 @@
+Lagna    24.45° Kanya       house  1  Chitra pada 1                 
+Surya    28.37° Karka       house 11  Ashlesha pada 4               
+Chandra  18.63° Vrishabha   house  9  Rohini pada 3                 
+Mangala  27.47° Mesha       house  8  Krittika pada 1               
+Budha    25.43° Simha       house 12  Purva Phalguni pada 4         
+Guru      5.60° Karka       house 11  Pushya pada 1                 
+Shukra    7.82° Karka       house 11  Pushya pada 2                 
+Shani    26.15° Dhanu       house  4  Purva Ashadha pada 4          R
+Rahu     13.50° Makara      house  5  Shravana pada 2               
+Ketu     13.50° Karka       house 11  Pushya pada 4                 
+
+Ayanamsa (Lahiri): 23.730129

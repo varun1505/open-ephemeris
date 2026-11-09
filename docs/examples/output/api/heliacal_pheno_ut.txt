@@ -1,0 +1,10 @@
+Time                       2025-08-06 02:44:04 UTC
+Sirius altitude (topo)     4.50
+Sirius apparent altitude   4.66
+Sirius azimuth             112.30
+Sun altitude               -7.46
+Arcus visionis (ARCV)      11.96
+Extinction coefficient k   0.379
+Sirius magnitude           -1.46
+Sirius rise / Sun rise     2025-08-06 02:19:18 UTC / 2025-08-06 03:17:19 UTC
+Lag (days)                 -0.0403

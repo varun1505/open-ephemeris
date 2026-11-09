@@ -1,0 +1,7 @@
+TT: 2460482.8549674074
+UT: 2460482.8541665585
+{
+  flag: -1,
+  error: 'invalid time (no leap second!): 08:30:60.00',
+  data: [ 0, 0 ]
+}

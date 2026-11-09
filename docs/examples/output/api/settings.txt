@@ -1,0 +1,4 @@
+version           2.10.03-open-ephemeris.0.1.0
+get_library_path  open-ephemeris
+get_current_file_data { path: 'astronomy-engine', start: 1355795, end: 3547295, denum: 0 }
+get_tid_acc       -25.936

@@ -1,0 +1,5 @@
+1900 -1.95 seconds
+1950 28.93 seconds
+2000 63.83 seconds
+2025 69.14 seconds
+{ error: '', data: 0.0008002044689629719 }

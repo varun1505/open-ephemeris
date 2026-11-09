@@ -1,0 +1,3 @@
+tropical ascendant: 198.1800
+sidereal ascendant: 174.4499
+difference:         23.7301 (the ayanamsa)

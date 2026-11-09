@@ -1,0 +1,3 @@
+Mars at heliocentric 0, next     2026-05-02 12:28:09 UTC
+Mars at heliocentric 0, previous 2024-06-14 14:51:18 UTC
+Moon: -1 swe_helio_cross: not possible for object 1 = Moon

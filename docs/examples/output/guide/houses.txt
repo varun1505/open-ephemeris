@@ -1,0 +1,16 @@
+flag 0
+cusps  198.18 228.15 257.63 286.99 317.20 348.19 18.18 48.15 77.63 106.99 137.20 168.19
+asc     198.1800
+mc      106.9890
+armc    108.4181
+vertex  339.7586
+equasc  199.9491
+coasc1  202.0806
+coasc2  186.9345
+polasc  22.0806
+
+from ARMC, asc 198.1800
+Sun house position 11.1589 -> house 11
+
+sidereal asc 174.4499
+whole-sign cusps 150 180 210 240 270 300 330 0 30 60 90 120

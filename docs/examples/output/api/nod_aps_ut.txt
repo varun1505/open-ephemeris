@@ -1,0 +1,12 @@
+Mars, mean elements, seen from the Earth
+ascending    lon    7.8233  lat   0.0000  dist 1.1325
+descending   lon  248.8747  lat   0.0000  dist 2.3078
+perihelion   lon  313.4289  lat  -1.1695  dist 2.0917
+aphelion     lon  192.6573  lat   2.1220  dist 1.3904
+Mars, heliocentric
+ascending    lon   49.7419  lat  -0.0000  dist 1.4708
+perihelion   lon  336.5088  lat  -1.7710  dist 1.3813
+Moon, osculating
+ascending    lon   21.0758  lat  -0.0000  dist 0.0024
+perigee      lon  343.9602  lat  -3.0410  dist 0.0024
+apogee       lon  163.9602  lat   3.0410  dist 0.0027

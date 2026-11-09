@@ -1,0 +1,30 @@
+Body        Position              House  Retro
+Sun         22°06'18" Leo            11 
+Moon        12°21'46" Gemini          8 
+Mercury     19°09'36" Virgo          12 
+Venus       01°32'50" Leo            10 
+Mars        21°12'17" Taurus          8 
+Jupiter     29°19'56" Cancer         10 
+Saturn      19°52'45" Capricorn       4   R
+Uranus      05°58'38" Capricorn       3   R
+Neptune     12°11'57" Capricorn       3   R
+Pluto       15°05'05" Scorpio         1 
+North Node  07°13'57" Aquarius        4 
+Lilith      01°44'35" Sagittarius     2 
+
+Ascendant   18°10'48" Libra
+Midheaven   16°59'20" Cancer
+
+Cusps (Placidus)
+ 1 18°10'48" Libra
+ 2 18°08'52" Scorpio
+ 3 17°38'02" Sagittarius
+ 4 16°59'20" Capricorn
+ 5 17°12'16" Aquarius
+ 6 18°11'10" Pisces
+ 7 18°10'48" Aries
+ 8 18°08'52" Taurus
+ 9 17°38'02" Gemini
+10 16°59'20" Cancer
+11 17°12'16" Leo
+12 18°11'10" Virgo

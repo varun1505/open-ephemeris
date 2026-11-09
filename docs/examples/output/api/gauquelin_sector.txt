@@ -1,0 +1,2 @@
+Mars sector, method 0: 15.6700
+Mars sector, method 3: 15.6335

@@ -1,0 +1,3 @@
+Greenwich sidereal time: 6.676750 hours
+Local sidereal time: 11.849417 hours
+sidtime0: 6.676750 hours

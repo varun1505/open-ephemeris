@@ -1,0 +1,5 @@
+azimuth (from south, westward): 263.7840
+azimuth (from north, eastward): 83.7840
+true altitude:     54.9670
+apparent altitude: 54.9770 (with refraction)
+same, from RA/dec: 263.7840

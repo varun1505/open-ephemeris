@@ -1,0 +1,4 @@
+Time: 2025-01-04 16:50:48 UTC  flag: 5
+Central point: lon -29.05 lat 25.95
+Moon diameter / Saturn diameter: 122.4
+Saturn altitude there: 51.7

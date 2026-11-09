@@ -1,0 +1,5 @@
+flag: 0 error: ""
+ascendant: 198.1800 moving 353.58 degrees per day
+MC:        106.9890 moving 336.51 degrees per day
+cusp 2:    228.5625 moving 335.19 degrees per day
+Placidus at 70 N: flag -1 - within polar circle, switched to Porphyry

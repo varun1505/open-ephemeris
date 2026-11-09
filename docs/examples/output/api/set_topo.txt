@@ -1,0 +1,3 @@
+Moon geocentric   155.9921
+Moon topocentric  155.7322
+difference (arcmin) -15.59

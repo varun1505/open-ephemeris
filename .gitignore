@@ -5,3 +5,8 @@ test/ephe/
 *.log
 .DS_Store
 scratch*
+
+# docs site
+docs/node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/

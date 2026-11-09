@@ -1,0 +1,5 @@
+Time: 2025-09-07 18:11:49 UTC  flag: 4  total? true
+Umbral magnitude: 1.3625
+Penumbral magnitude: 2.3442
+Moon azimuth: 334.12  altitude: 68.65
+Saros series: 128  member: 41

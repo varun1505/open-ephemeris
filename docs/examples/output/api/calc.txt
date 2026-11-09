@@ -1,0 +1,4 @@
+calc    (TT): 280.368770
+calc_ut (UT): 280.368770
+Chiron flag: -1
+Chiron error: SwissEph file 'seas_18.se1' not found (open-ephemeris: asteroids need an engine with asteroid data)

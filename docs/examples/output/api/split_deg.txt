@@ -1,0 +1,6 @@
+{ degree: 77, minute: 35, second: 41, fraction: 0, sign: 1 }
+{ degree: 22, minute: 6, second: 18, fraction: 0, sign: 4 }
+22°6'18" Leo
+{ degree: 8, minute: 37, second: 58, fraction: 0, sign: 3 } -> nakshatra index 3 (0 = Ashwini, 3 = Rohini)
+{ degree: 0, minute: 0, second: 0, fraction: 0, sign: 2 }
+{ degree: 29, minute: 59, second: 59, fraction: 0, sign: 1 }

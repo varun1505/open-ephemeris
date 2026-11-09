@@ -1,0 +1,3 @@
+ARMC: 108.4181 obliquity: 23.4420
+ascendant from houses_armc: 198.1800
+ascendant from houses:      198.1800

@@ -1,0 +1,19 @@
+Mars: {
+  flag: 258,
+  error: '',
+  data: [
+    121.91731608095992,
+    3.915164910866133,
+    0.6567083584150376,
+    -0.3279832004992045,
+    0.0358055444715788,
+    -0.0024527675571150986
+  ]
+}
+Chiron: {
+  flag: -1,
+  error: "SwissEph file 'seas_18.se1' not found (open-ephemeris: asteroids need an engine with asteroid data)",
+  data: [ 0, 0, 0, 0, 0, 0 ]
+}
+Venus longitude: 327.7123
+TypeError: Argument 2 should be a number - geographic latitude in degrees

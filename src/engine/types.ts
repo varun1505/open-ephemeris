@@ -8,6 +8,9 @@ export type EngineBody =
   | 'Sun' | 'Moon' | 'Mercury' | 'Venus' | 'Earth' | 'Mars'
   | 'Jupiter' | 'Saturn' | 'Uranus' | 'Neptune' | 'Pluto';
 
+/**
+ * Position and velocity of a body.
+ */
 export interface StateVector {
   /** Position in AU. */
   pos: Vec3;
@@ -23,6 +26,7 @@ export interface StateVector {
  * correction on top of this.
  */
 export interface EphemerisEngine {
+  /** Short name of the engine. `get_current_file_data().path` reports it. */
   readonly name: string;
   /** Bodies this engine supports. */
   readonly bodies: ReadonlySet<EngineBody>;
@@ -36,7 +40,10 @@ export interface EphemerisEngine {
   geocentricMoon(tt: number): StateVector;
 }
 
-/** What the core sees: an engine plus barycentric states built from it, with caching. */
+/**
+ * What the core sees: an engine plus barycentric states built from it, with caching.
+ */
 export interface ResolvedEngine extends EphemerisEngine {
+  /** State relative to the solar system barycentre, at a TT Julian day. */
   barycentric(body: EngineBody, tt: number): StateVector;
 }

@@ -58,12 +58,25 @@ function resolve(engine: EphemerisEngine): ResolvedEngine {
 let raw: EphemerisEngine = createAstronomyEngine();
 let current: ResolvedEngine = resolve(raw);
 
-/** The engine all calculations use. */
+/**
+ * The engine all calculations use, wrapped with caches and barycentric states.
+ *
+ * Not part of the sweph API.
+ * @returns The active engine. Its `name` and `range` tell you the source and valid TT dates.
+ */
 export function getEngine(): ResolvedEngine {
   return current;
 }
 
-/** Swap the position source. Affects every later call. */
+/**
+ * Replace the source of planet positions. Affects every later call.
+ *
+ * Not part of the sweph API. The default is Astronomy Engine (`createAstronomyEngine()`).
+ * @param engine An object that gives geometric positions; see `EphemerisEngine`.
+ * @example
+ * setEngine(myEngine);           // use your own data
+ * setEngine(createAstronomyEngine()); // back to the default
+ */
 export function setEngine(engine: EphemerisEngine): void {
   raw = engine;
   current = resolve(engine);

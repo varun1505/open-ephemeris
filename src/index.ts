@@ -4,6 +4,18 @@
  * Every function and constant of sweph is exported with the same name,
  * arguments and return shape. Replace `from 'sweph'` with
  * `from 'open-ephemeris'` and nothing else changes.
+ *
+ * Time scales: functions ending in `_ut` take a UT Julian day (from `julday`
+ * or `utc_to_jd(...).data[1]`). The others take TT (`utc_to_jd(...).data[0]`,
+ * or `ut + deltat(ut)`). Angles are degrees; east longitude and north
+ * latitude are positive.
+ *
+ * @example
+ * import { julday, calc_ut, constants } from 'open-ephemeris';
+ * const jd = julday(2000, 1, 1, 12, constants.SE_GREG_CAL);
+ * const sun = calc_ut(jd, constants.SE_SUN, constants.SEFLG_SPEED).data[0];
+ *
+ * @packageDocumentation
  */
 
 import { constants } from './constants.ts';

@@ -19,8 +19,11 @@ const ATM: [number, number, number, number] = [1013.25, 15, 40, 0];
 const OBS: [number, number, number, number, number, number] = [36, 1, 0, 0, 0, 0];
 
 describe('vis_limit_mag', () => {
-  // Twilight and dark-sky conditions at a few sites. Measured: median
-  // |difference| about 0.13 mag, 90% within 0.4 mag (twilight is better).
+  // Twilight and dark-sky conditions at a few sites. The model uses only
+  // published constants (Schaefer, Reijs), none fitted to sweph. Measured
+  // over the 23 cases with the object up: median |difference| 0.27 mag,
+  // 90th percentile 0.43 mag, max 0.53 mag. Our limit is on average about
+  // 0.3 mag fainter than sweph's.
   const cases: [number, [number, number, number], string, number][] = [];
   const sites: [number, number, number][] = [[8, 47, 900], [31, 30, 100], [-70, -33, 500], [77, 13, 0]];
   let k = 0;
@@ -43,7 +46,7 @@ describe('vis_limit_mag', () => {
     const median = diffs[diffs.length >> 1]!;
     const p90 = diffs[Math.floor(diffs.length * 0.9)]!;
     expect(median).toBeLessThan(0.3);
-    expect(p90).toBeLessThan(0.8);
+    expect(p90).toBeLessThan(0.5);
   });
 
   it('unknown object', () => {
@@ -55,7 +58,9 @@ describe('vis_limit_mag', () => {
 
 describe('heliacal_ut', () => {
   // Event dates depend on fractions of a magnitude in the limit, so a day
-  // or two of difference is expected; most land on the same morning/evening.
+  // or two of difference is expected. Measured over these 30 events: 12 on
+  // the same day, 23 within 1 day, 28 within 2 days; the worst are Mars
+  // evening last at 13N (6 and 7 days).
   const events: [string, number, [number, number, number]][] = [
     ['venus', 1, [8, 47, 900]], ['venus', 2, [8, 47, 900]], ['venus', 3, [31, 30, 100]], ['venus', 4, [31, 30, 100]],
     ['mercury', 1, [8, 47, 900]], ['mercury', 3, [31, 30, 100]],
@@ -64,7 +69,7 @@ describe('heliacal_ut', () => {
     ['sirius', 1, [31, 30, 100]], ['sirius', 2, [8, 47, 900]], ['aldebaran', 1, [77, 13, 900]],
   ];
 
-  it('event dates near sweph (most within a day)', { timeout: 300000 }, () => {
+  it('event dates near sweph (most within a day or two)', { timeout: 300000 }, () => {
     const days: number[] = [];
     for (const [obj, ev, geo] of events) {
       for (const jd of [2451545, 2455197]) {
@@ -72,7 +77,7 @@ describe('heliacal_ut', () => {
         expect(b.flag, `${obj} ${ev}`).toBe(a.flag);
         const d = Math.abs(b.data[0] - a.data[0]);
         days.push(d);
-        expect(d, `${obj} ${ev} ${jd}`).toBeLessThan(6);
+        expect(d, `${obj} ${ev} ${jd}`).toBeLessThan(8);
         // The three times are ordered and on the same day.
         expect(b.data[0]).toBeLessThanOrEqual(b.data[1]);
         expect(b.data[1]).toBeLessThanOrEqual(b.data[2]);
@@ -80,8 +85,9 @@ describe('heliacal_ut', () => {
       }
     }
     const sameDay = days.filter((d) => d < 0.25).length;
-    expect(sameDay / days.length).toBeGreaterThan(0.45);
-    expect(days.filter((d) => d < 2.1).length / days.length).toBeGreaterThan(0.8);
+    expect(sameDay / days.length).toBeGreaterThan(0.35);
+    expect(days.filter((d) => d < 1.1).length / days.length).toBeGreaterThan(0.73);
+    expect(days.filter((d) => d < 2.1).length / days.length).toBeGreaterThan(0.9);
   });
 
   it('errors and refusals match sweph', () => {
@@ -110,7 +116,9 @@ describe('heliacal_pheno_ut', () => {
       expect(b.flag).toBe(a.flag);
       // AltO, AppAltO, GeoAltO, AziO, AltS, AziS, TAVact, ARCVact, DAZact, ARCLact.
       for (let i = 0; i <= 9; i++) expect(Math.abs(b.data[i]! - a.data[i]!), `${obj} slot ${i}`).toBeLessThan(0.1);
-      expect(Math.abs(b.data[10]! - a.data[10]!), 'kact').toBeLessThan(0.002);
+      // Extinction: published scale heights (Rayleigh 8.2 km, aerosol 1.5 km)
+      // give about 0.02 mag/air mass less than sweph at this 900 m site.
+      expect(Math.abs(b.data[10]! - a.data[10]!), 'kact').toBeLessThan(0.03);
       expect(Math.abs(b.data[20]! - a.data[20]!), 'Magn').toBeLessThan(0.05);
     }
   });

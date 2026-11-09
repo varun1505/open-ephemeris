@@ -160,7 +160,7 @@ Other modules (worst case vs sweph):
 | Occultations | within 20 s (grazing events up to 77 s) |
 | `pheno` | magnitude within 0.002 mag, phase angle within 0.015° |
 | `solcross` / `mooncross` | 43 s / 6 s |
-| Heliacal events | 270 of 300 tested events on the same day or within 1 day |
+| Heliacal events | 23 of 30 tested events within 1 day, all within 7 days. `vis_limit_mag` median 0.27 mag (Schaefer's published model, not sweph's variant) |
 
 ### Known differences
 

@@ -19,9 +19,10 @@
  *   is also what sweph does for planets and stars without the AV method.
  * - Optical aids (SE_HELFLAG_OPTICAL_PARAMS) follow Schaefer's correction
  *   factors but were not tuned against sweph.
- * - Meteorological range (datm[3] >= 1) is converted to an extinction
- *   coefficient with a fitted rule; negative datm[3] is treated as unknown
- *   and the coefficient is computed from the other parameters.
+ * - Meteorological range (datm[3] >= 1) replaces the aerosol term by
+ *   Koschmieder's 3.912 / range, as in Reijs' public program (see
+ *   heliacal-vis.ts); negative datm[3] is treated as unknown and the
+ *   coefficient is computed from the other parameters.
  */
 
 import { calcSafe, F } from './calc.ts';
@@ -98,15 +99,15 @@ function observer(dobs: number[], helflag: number): Observer {
 }
 
 /** Extinction coefficient (per air mass) for the date and conditions. */
-function ktot(ut: number, geo: Geo, atm: Atmosphere, scotopic: boolean): number {
+function ktot(ut: number, geo: Geo, atm: Atmosphere, altSun: number): number {
   if (atm.vr > 0 && atm.vr < 1) return atm.vr;
   const d = revjul(ut, 1);
-  const k = extinction(geo[2] ?? 0, geo[1]!, d.month, Math.floor(d.day), atm, scotopic);
-  if (atm.vr >= 1) {
-    // Meteorological range in km replaces the aerosol term (fitted rule).
-    return k.r + k.o + k.w + 15.9 / atm.vr - 0.012;
-  }
-  return k.total;
+  return extinction(geo[2] ?? 0, geo[1]!, d.month, Math.floor(d.day), atm, altSun).total;
+}
+
+/** Decimal year of ut, for the solar-cycle term of the night sky. */
+function decimalYear(ut: number): number {
+  return 2000 + (ut - 2451545) / 365.25;
 }
 
 // --- positions ------------------------------------------------------------------------
@@ -196,21 +197,14 @@ export function visibility(ctx: Ctx, ut: number, skyPos?: Sky): Visibility {
   const dark = (ctx.helflag & HEL.VISLIM_DARK) !== 0;
   // DARK puts both the Sun and the Moon below the horizon.
   const noMoon = (ctx.helflag & (HEL.VISLIM_NOMOON | HEL.VISLIM_DARK)) !== 0 || ctx.t.ipl === 1;
-  let scotopic = false;
-  let res = { mag: -100, scotopic: false };
-  let k = 0;
-  for (let i = 0; i < 2; i++) {
-    k = ktot(ut, ctx.geo, ctx.atm, scotopic);
-    const b = skyBrightness({
-      altO: sk.altO, altS: dark ? -90 : sk.altS, altM: noMoon ? -90 : sk.altM,
-      rhoS: separation(sk.altO, sk.aziO, sk.altS, sk.aziS), rhoM: separation(sk.altO, sk.aziO, sk.altM, sk.aziM),
-      moonPhase, k, year: 2000, dark, noMoon,
-    });
-    res = limitingMagnitude(b, k, airmass(90 - sk.altO), ctx.obs, colour(ctx.t));
-    if (ctx.helflag & HEL.VISLIM_PHOTOPIC) { if (!res.scotopic) break; }
-    if (res.scotopic === scotopic) break;
-    scotopic = res.scotopic;
-  }
+  // The extinction depends on the Sun's altitude (night-vision blend).
+  const k = ktot(ut, ctx.geo, ctx.atm, dark ? -90 : sk.altS);
+  const b = skyBrightness({
+    altO: sk.altO, altS: dark ? -90 : sk.altS, altM: noMoon ? -90 : sk.altM,
+    rhoS: separation(sk.altO, sk.aziO, sk.altS, sk.aziS), rhoM: separation(sk.altO, sk.aziO, sk.altM, sk.aziM),
+    moonPhase, k, year: decimalYear(ut), dark, noMoon,
+  });
+  const res = limitingMagnitude(b, k, airmass(90 - sk.altO), ctx.obs, colour(ctx.t));
   return { lim: res.mag, mag, scotopic: res.scotopic, k, sky: sk };
 }
 
@@ -501,7 +495,7 @@ export function heliacalPhenoUt(
     out[8] = sk.aziS - sk.aziO;
     // Arc of light from the arcus visionis and the azimuth difference.
     out[9] = Math.acos(Math.cos(out[7] * DEG) * Math.cos(out[8] * DEG)) * RAD;
-    out[10] = ktot(ut, dgeo, atm, v.scotopic);
+    out[10] = v.k;
     out[19] = sk.altO - sk.geoAltO > 0 ? 0 : sk.geoAltO - sk.altO;
     out[20] = v.mag;
     out[26] = separation(sk.altO, sk.aziO, sk.altS, sk.aziS);

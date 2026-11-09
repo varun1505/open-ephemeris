@@ -499,7 +499,8 @@ export function heliacalPhenoUt(
     out[19] = sk.altO - sk.geoAltO > 0 ? 0 : sk.geoAltO - sk.altO;
     out[20] = v.mag;
     out[26] = separation(sk.altO, sk.aziO, sk.altS, sk.aziS);
-    if (t.ipl >= 0) out[27] = phenoTT(utToTt(ut), t.ipl, F.SWIEPH).data[1] * 100;
+    // Illuminated percentage. A star is a point source, fully lit, as in sweph.
+    out[27] = t.ipl >= 0 ? phenoTT(utToTt(ut), t.ipl, F.SWIEPH).data[1] * 100 : 100;
     // Visibility window of the day around ut for the chosen event.
     if (ev >= 1 && ev <= 4) {
       const morning = ev === 1 || ev === 4;

@@ -117,7 +117,8 @@ describe('leap seconds', () => {
   it('jdet_to_utc and jdut1_to_utc show 23:59:60 inside a leap second, as sweph does', () => {
     const cases = [[1972, 6, 30, 23, 59, 60], [2016, 12, 31, 23, 59, 60], [2016, 12, 31, 23, 59, 60.9], [2017, 1, 1, 0, 0, 0], [2016, 12, 31, 23, 59, 59.99]] as const;
     for (const c of cases) {
-      const et = ref.utc_to_jd(...c, C.SE_GREG_CAL).data[0];
+      const [y, mo, d, h, mi, se] = c;
+      const et = ref.utc_to_jd(y, mo, d, h, mi, se, C.SE_GREG_CAL).data[0];
       const a = ref.jdet_to_utc(et, C.SE_GREG_CAL), b = ours.jdet_to_utc(et, C.SE_GREG_CAL);
       expect([b.year, b.month, b.day, b.hour, b.minute], c.join(',')).toEqual([a.year, a.month, a.day, a.hour, a.minute]);
       expect(Math.abs(b.second - a.second), c.join(',')).toBeLessThan(1e-3);

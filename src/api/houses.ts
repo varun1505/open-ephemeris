@@ -1,43 +1,267 @@
-/** houses: placeholder until implemented. */
+/** Houses: cusps, angles, house positions and Gauquelin sectors. */
 
-import { notImplemented } from './not-implemented.ts';
+import { calcSafe, F } from '../core/calc.ts';
+import { ayanamsaMean, siderealEpoch } from '../core/ayanamsa.ts';
+import { gastDeg, gmstDeg, meanObliquity, nutation, precessionMatrix, trueObliquity, nutationMatrix } from '../core/frames.ts';
+import { DEG, RAD, type Vec3, degnorm, mtxv, mxv, rotX } from '../core/math.ts';
+import { utToTt } from '../core/time.ts';
+import { computeHouses, houseNameOf, housePosition, normaliseSystem, type HouseOutput } from '../core/houses.ts';
+import { state } from '../state.ts';
+import { fixstar2_ut, rise_trans } from './horizon.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function houses(..._args: any[]): any {
-  return notImplemented('houses');
+const SE_SIDBIT_ECL_T0 = 256;
+const SE_SIDBIT_SSY_PLANE = 512;
+/** SE_SIDM_J2000, SE_SIDM_J1900, SE_SIDM_B1950. */
+const ECL_T0_MODES = new Set([18, 19, 20]);
+
+export interface HouseData { houses: number[]; points: number[] }
+export interface HouseExData extends HouseData { housesSpeed: number[]; pointsSpeed: number[] }
+export interface Houses { flag: number; data: HouseData }
+export interface HousesEx { flag: number; error: string; data: HouseExData }
+export interface HousePosition { error: string; data: number }
+export interface GauquelinSector { flag: number; error: string; data: number }
+
+// ---- argument checks, with the binding's messages ----
+
+function need(args: IArguments, n: number, names: string): void {
+  if (args.length < n) throw new TypeError(`Expecting ${n} argument${n === 1 ? '' : 's'}: ${names}`);
+}
+function num(v: unknown, pos: number, what: string): void {
+  if (typeof v !== 'number') throw new TypeError(`Argument ${pos} should be a number - ${what}`);
+}
+function str(v: unknown, pos: number, what: string): void {
+  if (typeof v !== 'string') throw new TypeError(`Argument ${pos} should be a string - ${what}`);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function houses_ex(..._args: any[]): any {
-  return notImplemented('houses_ex');
+const LAT = 'geographic latitude in degrees';
+const LON = 'geographic longitude in degrees';
+const JDUT = 'julian day in universal time';
+const HSYS = 'house system ID';
+const EPS = 'obliquity of the ecliptic in degrees';
+
+/** The binding reads a non-number declination as 0. */
+const declArg = (d: unknown) => (typeof d === 'number' ? d : 0);
+
+function plain(o: HouseOutput): Houses {
+  return { flag: o.flag, data: { houses: o.cusps, points: o.points } };
+}
+function full(o: HouseOutput): HousesEx {
+  return { flag: o.flag, error: o.error, data: { houses: o.cusps, points: o.points, housesSpeed: o.cuspSpeeds, pointsSpeed: o.pointSpeeds } };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function houses_ex2(..._args: any[]): any {
-  return notImplemented('houses_ex2');
+// ---- ARMC based ----
+
+export function houses_armc(armc: number, geolat: number, eps: number, hsys: string, decl?: number): Houses {
+  need(arguments, 4, 'armc, geolat, eps, hsys');
+  num(armc, 1, 'ARMC'); num(geolat, 2, LAT); num(eps, 3, EPS); str(hsys, 4, HSYS);
+  return plain(computeHouses(hsys, armc, geolat, eps, declArg(decl), false));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function houses_armc(..._args: any[]): any {
-  return notImplemented('houses_armc');
+export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys: string, decl?: number): HousesEx {
+  need(arguments, 4, 'armc, geolat, eps, hsys');
+  num(armc, 1, 'ARMC'); num(geolat, 2, LAT); num(eps, 3, EPS); str(hsys, 4, HSYS);
+  return full(computeHouses(hsys, armc, geolat, eps, declArg(decl), true));
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function houses_armc_ex2(..._args: any[]): any {
-  return notImplemented('houses_armc_ex2');
+// ---- date based ----
+
+/** Sun's apparent declination, as the Sunshine systems use it. */
+function sunDeclination(tt: number, iflag: number): number {
+  const r = calcSafe(tt, 0, F.EQUATORIAL | (iflag & F.NONUT));
+  return r.data[1];
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function house_name(..._args: any[]): any {
-  return notImplemented('house_name');
+/**
+ * The mean ecliptic of the ayanamsa epoch, seen from the true equator of
+ * date: its obliquity, the RA of its ascending node, and that node's
+ * longitude on the epoch ecliptic.
+ */
+function eclipticOfEpoch(tt: number, t0: number, nonut: boolean) {
+  const eps0 = meanObliquity(t0);
+  // Pole of the epoch ecliptic: ICRS, then equator of date.
+  let pole: Vec3 = mtxv(precessionMatrix(t0), mtxv(rotX(eps0), [0, 0, 1]));
+  pole = mxv(precessionMatrix(tt), pole);
+  if (!nonut) pole = mxv(nutationMatrix(tt), pole);
+  const eps = Math.acos(Math.max(-1, Math.min(1, pole[2]))) * RAD;
+  // Ascending node = z x pole.
+  const node: Vec3 = [-pole[1], pole[0], 0];
+  const nodeRa = Math.atan2(node[1], node[0]) * RAD;
+  // Node direction back to the epoch ecliptic frame.
+  let v: Vec3 = node;
+  if (!nonut) v = mtxv(nutationMatrix(tt), v);
+  v = mxv(precessionMatrix(t0), mtxv(precessionMatrix(tt), v));
+  v = mxv(rotX(eps0), v);
+  const nodeLon = Math.atan2(v[1], v[0]) * RAD;
+  return { eps, nodeRa, nodeLon };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function house_pos(..._args: any[]): any {
-  return notImplemented('house_pos');
+function housesAtDate(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string, speeds: boolean): HouseOutput {
+  const tt = utToTt(tjd_ut);
+  const nonut = (iflag & F.NONUT) !== 0;
+  const st = nonut ? gmstDeg(tjd_ut, tt) : gastDeg(tjd_ut, tt);
+  let armc = degnorm(st + geolon);
+  let eps = (nonut ? meanObliquity(tt) : trueObliquity(tt)) * RAD;
+  const sid = (iflag & F.SIDEREAL) !== 0;
+  const bits = state.sid.bits;
+  let offset = 0;
+  // The J2000, J1900 and B1950 modes always work on their epoch's ecliptic.
+  const eclT0 = (bits & SE_SIDBIT_ECL_T0) !== 0 || ECL_T0_MODES.has(state.sid.mode);
+  if (sid && eclT0 && !(bits & SE_SIDBIT_SSY_PLANE)) {
+    // Houses measured on the ecliptic of the ayanamsa's epoch.
+    const ep = siderealEpoch(tt);
+    if (ep) {
+      const e = eclipticOfEpoch(tt, ep.t0, nonut);
+      armc = degnorm(armc - e.nodeRa);
+      eps = e.eps;
+      offset = e.nodeLon - ep.ayaT0;
+    }
+  } else if (sid) {
+    let aya = ayanamsaMean(tt);
+    if (!nonut) aya += nutation(tt).dpsi * RAD;
+    offset = -aya;
+  }
+  const decl = hsys.charAt(0) === 'I' || hsys.charAt(0) === 'i' ? sunDeclination(tt, iflag) : 0;
+  const o = computeHouses(hsys, armc, geolat, eps, decl, speeds);
+  if (offset !== 0) {
+    o.cusps = o.cusps.map((c, i) => (o.flag < 0 && i >= 12 ? c : degnorm(c + offset)));
+    o.points = o.points.map((p, i) => (i === 2 ? p : degnorm(p + offset)));
+    // Sign-based systems are laid out again on the sidereal zodiac.
+    const sys = normaliseSystem(hsys);
+    if (sys === 'W') {
+      const base = Math.floor((o.points[0]! + 1e-10) / 30) * 30;
+      o.cusps = o.cusps.map((_, i) => degnorm(base + 30 * i));
+      // sweph then gives every cusp the ascendant's speed.
+      if (o.cuspSpeeds.length) o.cuspSpeeds = o.cuspSpeeds.map(() => o.pointSpeeds[0]!);
+    } else if (sys === 'N') {
+      o.cusps = o.cusps.map((_, i) => 30 * i);
+    }
+  }
+  if (iflag & F.RADIANS) {
+    o.cusps = o.cusps.map((c) => c * DEG);
+    o.points = o.points.map((p) => p * DEG);
+  }
+  return o;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function gauquelin_sector(..._args: any[]): any {
-  return notImplemented('gauquelin_sector');
+function checkDated(args: IArguments, ex: boolean): void {
+  if (ex) {
+    need(args, 5, 'tjd_ut, iflag, geolat, geolon, hsys');
+    num(args[0], 1, JDUT); num(args[1], 2, 'calculation flag'); num(args[2], 3, LAT); num(args[3], 4, LON); str(args[4], 5, HSYS);
+  } else {
+    need(args, 4, 'tjd_ut, geolat, geolon, hsys');
+    num(args[0], 1, JDUT); num(args[1], 2, LAT); num(args[2], 3, LON); str(args[3], 4, HSYS);
+  }
+}
+
+export function houses(tjd_ut: number, geolat: number, geolon: number, hsys: string): Houses {
+  checkDated(arguments, false);
+  return plain(housesAtDate(tjd_ut, 0, geolat, geolon, hsys, false));
+}
+
+export function houses_ex(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): Houses {
+  checkDated(arguments, true);
+  return plain(housesAtDate(tjd_ut, iflag, geolat, geolon, hsys, false));
+}
+
+export function houses_ex2(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): HousesEx {
+  checkDated(arguments, true);
+  return full(housesAtDate(tjd_ut, iflag, geolat, geolon, hsys, true));
+}
+
+// ---- names and positions ----
+
+export function house_name(hsys: string): string {
+  need(arguments, 1, 'hsys');
+  str(hsys, 1, HSYS);
+  return houseNameOf(hsys);
+}
+
+export function house_pos(armc: number, geolat: number, eps: number, hsys: string, xpin: [number, number]): HousePosition {
+  need(arguments, 5, 'armc, geolat, eps, hsys, xpin');
+  num(armc, 1, 'ARMC'); num(geolat, 2, LAT); num(eps, 3, EPS); str(hsys, 4, HSYS);
+  if (!Array.isArray(xpin) || xpin.length < 2 || typeof xpin[0] !== 'number' || typeof xpin[1] !== 'number') {
+    throw new TypeError('Argument 5 should be an array of 2 numbers - ecliptic coordinates of the target [longitude, latitude]');
+  }
+  return housePosition(hsys, armc, geolat, eps, xpin[0], xpin[1]);
+}
+
+// ---- Gauquelin sectors ----
+
+export function gauquelin_sector(
+  tjd_ut: number, ipl: number, starname: string | null, iflag: number, imeth: number,
+  geopos: [number, number, number], atpress: number, attemp: number,
+): GauquelinSector {
+  need(arguments, 8, 'tjd_ut, ipl, starname, iflag, imeth, geopos, atpress, attemp');
+  num(tjd_ut, 1, JDUT); num(ipl, 2, 'planet ID');
+  if (starname !== null && typeof starname !== 'string') throw new TypeError('Argument 3 should be a string or null - star ID if any');
+  num(iflag, 4, 'calculation flag'); num(imeth, 5, 'calculation method');
+  if (!Array.isArray(geopos) || geopos.length < 3 || geopos.slice(0, 3).some((x) => typeof x !== 'number')) {
+    throw new TypeError('Argument 6 should be an array of 3 numbers - geographic coordinates [longitude, latitude, elevation]');
+  }
+  num(atpress, 7, 'atmospheric pressure in mbar/hpa'); num(attemp, 8, 'atmospheric temperature in celsius');
+  return gauquelinSector(tjd_ut, ipl, starname, iflag, imeth, geopos, atpress, attemp);
+}
+
+function gauquelinSector(
+  tjd_ut: number, ipl: number, starname: string | null, iflag: number, imeth: number,
+  geopos: [number, number, number], atpress: number, attemp: number,
+): GauquelinSector {
+  if (imeth < 0 || imeth > 5) return { flag: -1, error: `invalid method: ${imeth}`, data: 0 };
+  const [lon, lat] = geopos;
+  const tt = utToTt(tjd_ut);
+  if (imeth === 0 || imeth === 1) {
+    // House position in the Gauquelin system; method 1 ignores the body's latitude.
+    const fl = iflag & ~(F.SIDEREAL | F.EQUATORIAL | F.RADIANS | F.XYZ | F.SPEED);
+    const body = starname ? fixstar2_ut(starname, tjd_ut, fl) : calcSafe(tt, ipl, fl);
+    if (body.flag < 0) return { flag: -1, error: body.error, data: 0 };
+    const armc = degnorm(gastDeg(tjd_ut, tt) + lon);
+    const eps = trueObliquity(tt) * RAD;
+    const blat = imeth === 1 ? 0 : body.data[1];
+    // sweph drops house_pos warnings (such as the circumpolar note) here.
+    const hp = housePosition('G', armc, lat, eps, body.data[0], blat);
+    return { flag: 0, error: '', data: hp.data };
+  }
+  return sectorFromRiseSet(tjd_ut, ipl, starname, iflag, imeth, geopos, atpress, attemp);
+}
+
+/**
+ * Methods 2 to 5: the sector follows from the rise and set times around
+ * tjd_ut. 2: disc centre, no refraction. 3: disc centre with refraction.
+ * 4: disc edge, no refraction. 5: disc edge with refraction.
+ */
+function sectorFromRiseSet(
+  tjd_ut: number, ipl: number, starname: string | null, iflag: number, imeth: number,
+  geopos: [number, number, number], atpress: number, attemp: number,
+): GauquelinSector {
+  const SE_CALC_RISE = 1, SE_CALC_SET = 2, SE_BIT_DISC_CENTER = 256, SE_BIT_NO_REFRACTION = 512;
+  let rsmi = 0;
+  if (imeth === 2 || imeth === 3) rsmi |= SE_BIT_DISC_CENTER;
+  if (imeth === 2 || imeth === 4) rsmi |= SE_BIT_NO_REFRACTION;
+  const ephe = iflag & 7;
+  const call = (t: number, kind: number) =>
+    rise_trans(t, ipl, starname, ephe, kind | rsmi, geopos, atpress, attemp) as { flag: number; error: string; data: number };
+  // Find the rise and set that bracket tjd_ut.
+  const rise = call(tjd_ut, SE_CALC_RISE);
+  if (rise.flag === -1) return { flag: -1, error: rise.error, data: 0 };
+  const set = call(tjd_ut, SE_CALC_SET);
+  if (set.flag === -1) return { flag: -1, error: set.error, data: 0 };
+  if (rise.flag === -2 || set.flag === -2) {
+    // Circumpolar or never rises: no sector by this method.
+    return { flag: -1, error: rise.error || set.error, data: 0 };
+  }
+  if (rise.data < set.data) {
+    // Below the horizon: the last set came before tjd_ut.
+    const prevSet = call(rise.data - 1.2, SE_CALC_SET);
+    if (prevSet.flag < 0) return { flag: prevSet.flag, error: prevSet.error, data: 0 };
+    let t = prevSet.data;
+    // Step back far enough that this set lies before tjd_ut.
+    if (t > tjd_ut) t = call(t - 1.2, SE_CALC_SET).data;
+    const frac = (tjd_ut - t) / (rise.data - t);
+    return { flag: 0, error: '', data: 19 + 18 * frac };
+  }
+  // Above the horizon: the last rise came before tjd_ut.
+  let t = call(set.data - 1.2, SE_CALC_RISE).data;
+  if (t > tjd_ut) t = call(t - 1.2, SE_CALC_RISE).data;
+  const frac = (tjd_ut - t) / (set.data - t);
+  return { flag: 0, error: '', data: 1 + 18 * frac };
 }

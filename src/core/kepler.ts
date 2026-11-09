@@ -1,16 +1,13 @@
-/** Two-body motion: state propagation, and elliptic elements to a position. */
+/** Two-body propagation with f and g functions; robust for near-circular orbits. */
 
-import { DEG, type Vec3 } from './math.ts';
+import type { Vec3 } from './math.ts';
 
 /** Gaussian gravitational constant squared: GM_sun in AU^3/day^2. */
 export const MU_SUN = 0.01720209895 ** 2;
 
 const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
-/**
- * Propagate an elliptic state (r0, v0) by dt days under central mass mu,
- * with f and g functions; robust for near-circular orbits.
- */
+/** Propagate an elliptic state (r0, v0) by dt days under central mass mu. */
 export function propagate(r0: Vec3, v0: Vec3, dt: number, mu = MU_SUN): { r: Vec3; v: Vec3 } {
   const r0m = Math.sqrt(dot(r0, r0));
   const a = 1 / (2 / r0m - dot(v0, v0) / mu);
@@ -37,31 +34,4 @@ export function propagate(r0: Vec3, v0: Vec3, dt: number, mu = MU_SUN): { r: Vec
   const gd = 1 - (a / rm) * (1 - c);
   const v: Vec3 = [fd * r0[0] + gd * v0[0], fd * r0[1] + gd * v0[1], fd * r0[2] + gd * v0[2]];
   return { r, v };
-}
-
-/** Solve Kepler's equation E - e sin E = M (radians) for E, 0 <= e < 1. */
-export function solveKepler(M: number, e: number): number {
-  let E = e < 0.8 ? M : Math.PI;
-  for (let i = 0; i < 50; i++) {
-    const step = (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
-    E -= step;
-    if (Math.abs(step) < 1e-15) break;
-  }
-  return E;
-}
-
-/**
- * Heliocentric position (AU) from elliptic elements, in the frame the
- * angles are referred to. Angles in degrees: inclination i, longitude of
- * the ascending node node, argument of perihelion w, mean anomaly M.
- */
-export function ellipticPosition(a: number, e: number, i: number, node: number, w: number, M: number): Vec3 {
-  const E = solveKepler((M % 360) * DEG, e);
-  // Position in the orbital plane, x towards perihelion.
-  const xp = a * (Math.cos(E) - e), yp = a * Math.sqrt(1 - e * e) * Math.sin(E);
-  const cw = Math.cos(w * DEG), sw = Math.sin(w * DEG);
-  const cn = Math.cos(node * DEG), sn = Math.sin(node * DEG);
-  const ci = Math.cos(i * DEG), si = Math.sin(i * DEG);
-  const x1 = cw * xp - sw * yp, y1 = sw * xp + cw * yp;
-  return [cn * x1 - sn * ci * y1, sn * x1 + cn * ci * y1, si * y1];
 }

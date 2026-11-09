@@ -18,4 +18,5 @@ jobs:
       - run: npm run typecheck
       # Downloads the Swiss Ephemeris data files the reference library needs.
       - run: npm test
-      - run: npm run build
+      # Builds, then checks our .d.ts is assignable to sweph's types.
+      - run: npm run check:types

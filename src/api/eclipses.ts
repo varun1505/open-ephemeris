@@ -23,6 +23,34 @@ import {
   lunarHow, lunarLocal, lunarSearch,
 } from '../core/eclipse-lunar.ts';
 import { starTarget } from '../core/eclipse-star.ts';
+import type {
+  EclipseAttributes, EclipseAttributes2, EclipseCoords, EclipseTimes, EclipseTimes2, EclipseTimes3, EclipseTimes4,
+  LunEclipseAttributes, LunEclipseAttributes2,
+} from './types.ts';
+
+export type {
+  EclipseAttributes, EclipseAttributes2, EclipseCoords, EclipseTimes, EclipseTimes2, EclipseTimes3, EclipseTimes4,
+  LunEclipseAttributes, LunEclipseAttributes2,
+} from './types.ts';
+
+// ---- result types (same names and tuple lengths as sweph's declarations) ----
+
+export interface EclipseWhenGlob { flag: number; error: string; data: EclipseTimes3 }
+export interface SolEclipseHow { flag: number; error: string; data: EclipseAttributes2 }
+export interface SolEclipseWhenLoc { flag: number; error: string; data: EclipseTimes4; attributes: EclipseAttributes2 }
+export interface SolEclipseWhere { flag: number; error: string; data: EclipseCoords; attributes: EclipseAttributes2 }
+export interface LunOccultWhenLoc { flag: number; error: string; data: EclipseTimes4; attributes: EclipseAttributes }
+export interface LunOccultWhere { flag: number; error: string; data: EclipseCoords; attributes: LunEclipseAttributes2 }
+export interface LunEclipseWhen { flag: number; error: string; data: EclipseTimes }
+export interface LunEclipseHow { flag: number; error: string; data: LunEclipseAttributes }
+export interface LunEclipseWhenLoc { flag: number; error: string; data: EclipseTimes2; attributes: LunEclipseAttributes }
+
+// The helpers below build plain arrays; each public function casts its
+// result to the tuple type above. The array lengths match those types.
+interface RawWhenGlob { flag: number; error: string; data: number[] }
+interface RawWhere { flag: number; error: string; data: number[]; attributes: number[] }
+interface RawHow { flag: number; error: string; data: number[] }
+interface RawWhenLoc { flag: number; error: string; data: number[]; attributes: number[] }
 
 type Geopos = [longitude: number, latitude: number, elevation: number];
 
@@ -121,15 +149,13 @@ function searchGlobal(
 
 // --- solar eclipses ------------------------------------------------------------------
 
-export interface EclipseWhenGlob { flag: number; error: string; data: number[] }
-
 export function sol_eclipse_when_glob(tjd_start: number, ifl: number, ifltype: number, backwards: boolean): EclipseWhenGlob {
   argc(arguments, ['tjd_start', 'ifl', 'ifltype', 'backward']);
   num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); num(ifltype, 3, ECL_TYPE); bool(backwards, 4);
-  return whenGlob(tjd_start, SUN_TARGET, ifltype, backwards);
+  return whenGlob(tjd_start, SUN_TARGET, ifltype, backwards) as EclipseWhenGlob;
 }
 
-function whenGlob(tjd_start: number, tgt: Target, ifltype: number, backwards: boolean): EclipseWhenGlob {
+function whenGlob(tjd_start: number, tgt: Target, ifltype: number, backwards: boolean): RawWhenGlob {
   const zero = new Array(10).fill(0);
   const { accept, error } = solarFilter(ifltype);
   if (error) return { flag: ERR, error, data: zero };
@@ -138,8 +164,6 @@ function whenGlob(tjd_start: number, tgt: Target, ifltype: number, backwards: bo
   if (!g) return { flag: ERR, error: NOT_FOUND, data: zero };
   return { flag: g.type, error: '', data: g.times };
 }
-
-export interface EclipseWhere { flag: number; error: string; data: number[]; attributes: number[] }
 
 /** Central line point (or the point nearest the axis) and its attributes. */
 function whereCore(tjd_ut: number, tgt: Target): { type: number; lon: number; lat: number } {
@@ -151,15 +175,17 @@ function whereCore(tjd_ut: number, tgt: Target): { type: number; lon: number; la
   return { type: instantType(tt, tgt), lon, lat };
 }
 
-export function sol_eclipse_where(tjd_ut: number, ifl: number): EclipseWhere {
+export function sol_eclipse_where(tjd_ut: number, ifl: number): SolEclipseWhere {
   argc(arguments, ['tjd_ut', 'ifl']);
   num(tjd_ut, 1, JD_UT); num(ifl, 2, EPH);
   const w = whereCore(tjd_ut, SUN_TARGET);
   const data = new Array(10).fill(0);
   data[0] = w.lon; data[1] = w.lat;
   const attributes = solarAttributes(tjd_ut, [w.lon, w.lat, 0], SUN_TARGET);
-  if (!w.type) return { flag: 0, error: `no solar eclipse at tjd = ${fmtJd(tjd_ut)}`, data, attributes };
-  return { flag: w.type, error: '', data, attributes };
+  const r: RawWhere = w.type
+    ? { flag: w.type, error: '', data, attributes }
+    : { flag: 0, error: `no solar eclipse at tjd = ${fmtJd(tjd_ut)}`, data, attributes };
+  return r as SolEclipseWhere;
 }
 
 /** Attributes as sweph returns them: 11 for the Sun (with saros), 8 for occultations. */
@@ -170,15 +196,13 @@ function solarAttributes(tjd_ut: number, geo: readonly number[], tgt: Target): n
   return a;
 }
 
-export interface EclipseHow { flag: number; error: string; data: number[] }
-
-export function sol_eclipse_how(tjd_ut: number, ifl: number, geopos: Geopos): EclipseHow {
+export function sol_eclipse_how(tjd_ut: number, ifl: number, geopos: Geopos): SolEclipseHow {
   argc(arguments, ['tjd_ut', 'ifl', 'geopos']);
   num(tjd_ut, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3);
-  return howCore(tjd_ut, geopos, SUN_TARGET);
+  return howCore(tjd_ut, geopos, SUN_TARGET) as SolEclipseHow;
 }
 
-function howCore(tjd_ut: number, geopos: readonly number[], tgt: Target): EclipseHow {
+function howCore(tjd_ut: number, geopos: readonly number[], tgt: Target): RawHow {
   const tt = utToTt(tjd_ut);
   const la = localAttributes(tt, geopos, tgt);
   const isSun = tgt === SUN_TARGET;
@@ -192,10 +216,8 @@ function howCore(tjd_ut: number, geopos: readonly number[], tgt: Target): Eclips
   return { flag: ECL.VISIBLE | la.type | (instantType(tt, tgt) & 3), error: '', data };
 }
 
-export interface EclipseWhenLoc { flag: number; error: string; data: number[]; attributes: number[] }
-
 /** Local search shared by sol_eclipse_when_loc and lun_occult_when_loc. */
-function whenLoc(tjd_start: number, geopos: readonly number[], tgt: Target, backwards: boolean): EclipseWhenLoc | null {
+function whenLoc(tjd_start: number, geopos: readonly number[], tgt: Target, backwards: boolean): RawWhenLoc | null {
   const dir = backwards ? -1 : 1;
   // The local maximum can come hours after the global one, so start early
   // and test the local time below.
@@ -215,7 +237,7 @@ function whenLoc(tjd_start: number, geopos: readonly number[], tgt: Target, back
   return null;
 }
 
-function localResult(loc: LocalEclipse, geo: readonly number[], tgt: Target): EclipseWhenLoc | null {
+function localResult(loc: LocalEclipse, geo: readonly number[], tgt: Target): RawWhenLoc | null {
   const vis = (t: number) => Number.isFinite(t) && localAttributes(t, geo, tgt).visible;
   const contacts = [loc.c1, loc.c2, loc.c3, loc.c4];
   const begin = loc.c1, end = loc.c4;
@@ -251,12 +273,12 @@ function localResult(loc: LocalEclipse, geo: readonly number[], tgt: Target): Ec
   return { flag, error: '', data, attributes };
 }
 
-export function sol_eclipse_when_loc(tjd_start: number, ifl: number, geopos: Geopos, backwards: boolean): EclipseWhenLoc {
+export function sol_eclipse_when_loc(tjd_start: number, ifl: number, geopos: Geopos, backwards: boolean): SolEclipseWhenLoc {
   argc(arguments, ['tjd_start', 'ifl', 'geopos', 'backward']);
   num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3); bool(backwards, 4);
   const r = whenLoc(tjd_start, geopos, SUN_TARGET, backwards);
-  if (!r) return { flag: ERR, error: NOT_FOUND, data: new Array(7).fill(0), attributes: new Array(11).fill(0) };
-  return r;
+  const out: RawWhenLoc = r ?? { flag: ERR, error: NOT_FOUND, data: new Array(7).fill(0), attributes: new Array(11).fill(0) };
+  return out as SolEclipseWhenLoc;
 }
 
 // --- occultations ------------------------------------------------------------------
@@ -267,52 +289,58 @@ export function lun_occult_when_glob(
   argc(arguments, ['tjd_start', 'ipl', 'starname', 'ifl', 'ifltype', 'backward']);
   num(tjd_start, 1, JD_UT); num(ipl, 2, IPL); star(starname, 3); num(ifl, 4, EPH); num(ifltype, 5, ECL_TYPE); bool(backwards, 6);
   const tgt = occultTarget(ipl, starname);
-  if (typeof tgt === 'string') return { flag: ERR, error: tgt, data: new Array(10).fill(0) };
-  return whenGlob(tjd_start, tgt, ifltype, backwards);
+  const r: RawWhenGlob = typeof tgt === 'string'
+    ? { flag: ERR, error: tgt, data: new Array(10).fill(0) }
+    : whenGlob(tjd_start, tgt, ifltype, backwards);
+  return r as EclipseWhenGlob;
 }
 
 export function lun_occult_when_loc(
   tjd_start: number, ipl: number, starname: string | null, ifl: number, geopos: Geopos, backwards: boolean,
-): EclipseWhenLoc {
+): LunOccultWhenLoc {
   argc(arguments, ['tjd_start', 'ipl', 'starname', 'ifl', 'geopos', 'backward']);
   num(tjd_start, 1, JD_UT); num(ipl, 2, IPL); star(starname, 3); num(ifl, 4, EPH); geo(geopos, 5); bool(backwards, 6);
   const tgt = occultTarget(ipl, starname);
-  if (typeof tgt === 'string') return { flag: ERR, error: tgt, data: new Array(7).fill(0), attributes: new Array(8).fill(0) };
-  const r = whenLoc(tjd_start, geopos, tgt, backwards);
-  if (!r) return { flag: ERR, error: NOT_FOUND, data: new Array(7).fill(0), attributes: new Array(8).fill(0) };
-  return r;
+  const fail = (error: string): RawWhenLoc => ({ flag: ERR, error, data: new Array(7).fill(0), attributes: new Array(8).fill(0) });
+  const r = typeof tgt === 'string' ? fail(tgt) : (whenLoc(tjd_start, geopos, tgt, backwards) ?? fail(NOT_FOUND));
+  return r as LunOccultWhenLoc;
 }
 
-export function lun_occult_where(tjd_ut: number, ipl: number, starname: string | null, ifl: number): EclipseWhere {
+export function lun_occult_where(tjd_ut: number, ipl: number, starname: string | null, ifl: number): LunOccultWhere {
   argc(arguments, ['tjd_ut', 'ipl', 'starname', 'ifl']);
   num(tjd_ut, 1, JD_UT); num(ipl, 2, IPL); star(starname, 3); num(ifl, 4, EPH);
   const tgt = occultTarget(ipl, starname);
-  if (typeof tgt === 'string') return { flag: ERR, error: tgt, data: new Array(10).fill(0), attributes: new Array(8).fill(0) };
+  if (typeof tgt === 'string') {
+    const r: RawWhere = { flag: ERR, error: tgt, data: new Array(10).fill(0), attributes: new Array(8).fill(0) };
+    return r as LunOccultWhere;
+  }
   const w = whereCore(tjd_ut, tgt);
   const data = new Array(10).fill(0);
   data[0] = w.lon; data[1] = w.lat;
   const attributes = solarAttributes(tjd_ut, [w.lon, w.lat, 0], tgt);
   // sweph reuses the solar message here.
-  if (!w.type) return { flag: 0, error: `no solar eclipse at tjd = ${fmtJd(tjd_ut)}`, data, attributes };
-  return { flag: w.type, error: '', data, attributes };
+  const r: RawWhere = w.type
+    ? { flag: w.type, error: '', data, attributes }
+    : { flag: 0, error: `no solar eclipse at tjd = ${fmtJd(tjd_ut)}`, data, attributes };
+  return r as LunOccultWhere;
 }
 
 // --- lunar eclipses ------------------------------------------------------------------
 
-export function lun_eclipse_when(tjd_start: number, ifl: number, ifltype: number, backwards: boolean) {
+export function lun_eclipse_when(tjd_start: number, ifl: number, ifltype: number, backwards: boolean): LunEclipseWhen {
   argc(arguments, ['tjd_start', 'ifl', 'ifltype', 'backward']);
   num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); num(ifltype, 3, ECL_TYPE); bool(backwards, 4);
-  return lunarSearch(tjd_start, ifltype, backwards);
+  return lunarSearch(tjd_start, ifltype, backwards) as LunEclipseWhen;
 }
 
-export function lun_eclipse_how(tjd_ut: number, ifl: number, geopos: Geopos) {
+export function lun_eclipse_how(tjd_ut: number, ifl: number, geopos: Geopos): LunEclipseHow {
   argc(arguments, ['tjd_ut', 'ifl', 'geopos']);
   num(tjd_ut, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3);
-  return lunarHow(tjd_ut, geopos);
+  return lunarHow(tjd_ut, geopos) as LunEclipseHow;
 }
 
-export function lun_eclipse_when_loc(tjd_start: number, ifl: number, geopos: Geopos, backwards: boolean) {
+export function lun_eclipse_when_loc(tjd_start: number, ifl: number, geopos: Geopos, backwards: boolean): LunEclipseWhenLoc {
   argc(arguments, ['tjd_start', 'ifl', 'geopos', 'backward']);
   num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3); bool(backwards, 4);
-  return lunarLocal(tjd_start, geopos, backwards);
+  return lunarLocal(tjd_start, geopos, backwards) as LunEclipseWhenLoc;
 }

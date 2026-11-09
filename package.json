@@ -9,7 +9,9 @@
     "typecheck": "tsc --noEmit",
     "fetch-ephe": "sh scripts/fetch-test-ephe.sh",
     "pretest": "sh scripts/fetch-test-ephe.sh",
-    "prepublishOnly": "npm run typecheck && npm run build"
+    "gen:type-compat": "node scripts/gen-type-compat.mjs",
+    "check:types": "npm run build && tsc -p test/types",
+    "prepublishOnly": "npm run typecheck && npm run check:types"
   },
   "keywords": [
     "ephemeris",

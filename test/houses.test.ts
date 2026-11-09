@@ -195,6 +195,16 @@ describe('houses / houses_ex / houses_ex2 against sweph (dates)', () => {
   for (const h of ['P', 'K', 'G', 'R', 'C', 'B', 'W', 'Y', 'T', 'M', 'H', 'U']) {
     it(`tropical ${h}`, () => compare(0, h, `trop ${h}`));
   }
+  it('G inside the polar circle returns 12 cusps, as sweph does', () => {
+    for (const lat of [60, 67, 80, -75]) {
+      const r = ref.houses_ex2(2451545, 0, lat, 0, 'G'), o = ours.houses_ex2(2451545, 0, lat, 0, 'G');
+      expect(o.flag).toBe(r.flag);
+      expect(o.data.houses.length, `lat ${lat}`).toBe(r.data.houses.length);
+      expect(o.data.housesSpeed.length, `lat ${lat}`).toBe(r.data.housesSpeed.length);
+      expect(ours.houses(2451545, lat, 0, 'G').data.houses.length).toBe(ref.houses(2451545, lat, 0, 'G').data.houses.length);
+      r.data.houses.forEach((c, i) => expect(dd(o.data.houses[i]!, c) * 3600).toBeLessThan(TOL_AS));
+    }
+  });
   it('Sunshine: uses the apparent declination of the Sun', () => {
     // Our Sun declination differs from sweph's by up to 0.9", and Sunshine
     // cusps can magnify that a lot, so check the rule instead: the dated

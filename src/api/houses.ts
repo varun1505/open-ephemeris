@@ -8,16 +8,18 @@ import { utToTt } from '../core/time.ts';
 import { computeHouses, houseNameOf, housePosition, normaliseSystem, type HouseOutput } from '../core/houses.ts';
 import { state } from '../state.ts';
 import { fixstar2_ut, rise_trans } from './horizon.ts';
+import type { HouseData, HouseExData, HouseSystems } from './types.ts';
 
 const SE_SIDBIT_ECL_T0 = 256;
 const SE_SIDBIT_SSY_PLANE = 512;
 /** SE_SIDM_J2000, SE_SIDM_J1900, SE_SIDM_B1950. */
 const ECL_T0_MODES = new Set([18, 19, 20]);
 
-export interface HouseData { houses: number[]; points: number[] }
-export interface HouseExData extends HouseData { housesSpeed: number[]; pointsSpeed: number[] }
-export interface Houses { flag: number; data: HouseData }
-export interface HousesEx { flag: number; error: string; data: HouseExData }
+export type { HouseSystems, HousesList, PointsList, HousesSpeeds, PointsSpeeds, GauquelinHousesList, GauquelinHousesSpeeds, HouseData, HouseExData } from './types.ts';
+
+/** `T` is the cusp count: 12, or 36 for Gauquelin sectors (hsys "G"). */
+export interface Houses<T = 12> { flag: number; data: HouseData<T> }
+export interface HousesEx<T = 12> { flag: number; error: string; data: HouseExData<T> }
 export interface HousePosition { error: string; data: number }
 export interface GauquelinSector { flag: number; error: string; data: number }
 
@@ -42,22 +44,36 @@ const EPS = 'obliquity of the ecliptic in degrees';
 /** The binding reads a non-number declination as 0. */
 const declArg = (d: unknown) => (typeof d === 'number' ? d : 0);
 
-function plain(o: HouseOutput): Houses {
-  return { flag: o.flag, data: { houses: o.cusps, points: o.points } };
+// The core returns plain arrays of 12 or 36 cusps and 8 points; the casts
+// give them the tuple types the overloads promise.
+type AnyHouses = Houses<12> | Houses<36>;
+type AnyHousesEx = HousesEx<12> | HousesEx<36>;
+
+function plain(o: HouseOutput): AnyHouses {
+  return { flag: o.flag, data: { houses: o.cusps, points: o.points } as HouseData<12> };
 }
-function full(o: HouseOutput): HousesEx {
-  return { flag: o.flag, error: o.error, data: { houses: o.cusps, points: o.points, housesSpeed: o.cuspSpeeds, pointsSpeed: o.pointSpeeds } };
+function full(o: HouseOutput): AnyHousesEx {
+  return {
+    flag: o.flag, error: o.error,
+    data: { houses: o.cusps, points: o.points, housesSpeed: o.cuspSpeeds, pointsSpeed: o.pointSpeeds } as HouseExData<12>,
+  };
 }
 
 // ---- ARMC based ----
 
-export function houses_armc(armc: number, geolat: number, eps: number, hsys: string, decl?: number): Houses {
+export function houses_armc(armc: number, geolat: number, eps: number, hsys: 'G', decl?: number): Houses<36>;
+export function houses_armc(armc: number, geolat: number, eps: number, hsys: HouseSystems, decl?: number): Houses<12>;
+export function houses_armc(armc: number, geolat: number, eps: number, hsys: string, decl?: number): AnyHouses;
+export function houses_armc(armc: number, geolat: number, eps: number, hsys: string, decl?: number): AnyHouses {
   need(arguments, 4, 'armc, geolat, eps, hsys');
   num(armc, 1, 'ARMC'); num(geolat, 2, LAT); num(eps, 3, EPS); str(hsys, 4, HSYS);
   return plain(computeHouses(hsys, armc, geolat, eps, declArg(decl), false));
 }
 
-export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys: string, decl?: number): HousesEx {
+export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys: 'G', decl?: number): HousesEx<36>;
+export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys: HouseSystems, decl?: number): HousesEx<12>;
+export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys: string, decl?: number): AnyHousesEx;
+export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys: string, decl?: number): AnyHousesEx {
   need(arguments, 4, 'armc, geolat, eps, hsys');
   num(armc, 1, 'ARMC'); num(geolat, 2, LAT); num(eps, 3, EPS); str(hsys, 4, HSYS);
   return full(computeHouses(hsys, armc, geolat, eps, declArg(decl), true));
@@ -140,6 +156,13 @@ function housesAtDate(tjd_ut: number, iflag: number, geolat: number, geolon: num
     o.cusps = o.cusps.map((c) => c * DEG);
     o.points = o.points.map((p) => p * DEG);
   }
+  // Inside the polar circle sweph's date-based functions fall back to
+  // Porphyry and return only 12 cusps for "G" (found by probing). The ARMC
+  // functions keep 36. sweph's types still say 36 here; we match its runtime.
+  if (hsys.charAt(0) === 'G' && o.flag < 0) {
+    o.cusps = o.cusps.slice(0, 12);
+    if (o.cuspSpeeds.length) o.cuspSpeeds = o.cuspSpeeds.slice(0, 12);
+  }
   return o;
 }
 
@@ -153,17 +176,26 @@ function checkDated(args: IArguments, ex: boolean): void {
   }
 }
 
-export function houses(tjd_ut: number, geolat: number, geolon: number, hsys: string): Houses {
+export function houses(tjd_ut: number, geolat: number, geolon: number, hsys: 'G'): Houses<36>;
+export function houses(tjd_ut: number, geolat: number, geolon: number, hsys: HouseSystems): Houses<12>;
+export function houses(tjd_ut: number, geolat: number, geolon: number, hsys: string): AnyHouses;
+export function houses(tjd_ut: number, geolat: number, geolon: number, hsys: string): AnyHouses {
   checkDated(arguments, false);
   return plain(housesAtDate(tjd_ut, 0, geolat, geolon, hsys, false));
 }
 
-export function houses_ex(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): Houses {
+export function houses_ex(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: 'G'): Houses<36>;
+export function houses_ex(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: HouseSystems): Houses<12>;
+export function houses_ex(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): AnyHouses;
+export function houses_ex(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): AnyHouses {
   checkDated(arguments, true);
   return plain(housesAtDate(tjd_ut, iflag, geolat, geolon, hsys, false));
 }
 
-export function houses_ex2(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): HousesEx {
+export function houses_ex2(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: 'G'): HousesEx<36>;
+export function houses_ex2(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: HouseSystems): HousesEx<12>;
+export function houses_ex2(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): AnyHousesEx;
+export function houses_ex2(tjd_ut: number, iflag: number, geolat: number, geolon: number, hsys: string): AnyHousesEx {
   checkDated(arguments, true);
   return full(housesAtDate(tjd_ut, iflag, geolat, geolon, hsys, true));
 }

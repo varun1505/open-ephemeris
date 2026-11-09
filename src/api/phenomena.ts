@@ -12,7 +12,8 @@ import {
 import { F } from '../core/calc.ts';
 import { ttToUt, utToTt } from '../core/time.ts';
 import { get_planet_name } from './calc.ts';
-import { heliacalPhenoUt, heliacalUt, visLimitMag, type HeliacalResult, type HeliacalPhenoResult, type VisLimitResult } from '../core/heliacal.ts';
+import type { HeliacalPhenoData } from './types.ts';
+import { heliacalPhenoUt, heliacalUt, visLimitMag, type HeliacalResult, type VisLimitResult } from '../core/heliacal.ts';
 
 export type { PhenoResult as Pheno } from '../core/pheno.ts';
 export type { NodApsResult as NodAps } from '../core/orbit-nodes.ts';
@@ -140,6 +141,9 @@ export function helio_cross_ut(ipl: number, x2cross: number, jd_ut: number, flag
 
 // --- heliacal events -----------------------------------------------------------
 
+export type { HeliacalPhenoData } from './types.ts';
+export interface HeliacalPheno { flag: number; error: string; data: HeliacalPhenoData }
+
 type Geo = [number, number, number];
 type Atm = [number, number, number, number];
 type Obs = [number, number, number, number, number, number];
@@ -152,8 +156,9 @@ export function heliacal_ut(
 
 export function heliacal_pheno_ut(
   tjd_ut: number, dgeo: Geo, datm: Atm, dobs: Obs, object_name: string, event_type: number, hel_flag: number,
-): HeliacalPhenoResult {
-  return heliacalPhenoUt(tjd_ut, dgeo, datm, dobs, object_name, event_type, hel_flag);
+): HeliacalPheno {
+  // The core always fills exactly 30 slots.
+  return heliacalPhenoUt(tjd_ut, dgeo, datm, dobs, object_name, event_type, hel_flag) as HeliacalPheno;
 }
 
 export function vis_limit_mag(

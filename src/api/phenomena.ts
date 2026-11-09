@@ -67,8 +67,8 @@ export function orbit_max_min_true_distance(
 
 // --- crossings ---------------------------------------------------------------
 
-interface Cross { date: number; error: string }
-interface NodeCross extends Cross { longitude: number; latitude: number }
+export interface Cross { date: number; error: string }
+export interface NodeCross extends Cross { longitude: number; latitude: number }
 
 function crossing(start: number, f: () => number): Cross {
   try {

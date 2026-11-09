@@ -8,7 +8,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fetch-ephe": "sh scripts/fetch-test-ephe.sh",
-    "pretest": "sh scripts/fetch-test-ephe.sh"
+    "pretest": "sh scripts/fetch-test-ephe.sh",
+    "prepublishOnly": "npm run typecheck && npm run build"
   },
   "keywords": [
     "ephemeris",
@@ -19,7 +20,7 @@
     "astronomy",
     "ayanamsa"
   ],
-  "author": "",
+  "author": "Varun Srinivas",
   "license": "MIT",
   "type": "module",
   "dependencies": {
@@ -36,18 +37,32 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    }
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "dist",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "THIRD_PARTY_NOTICES.md"
   ],
   "repository": {
     "type": "git",
     "url": "git+https://github.com/varun1505/open-ephemeris.git"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "homepage": "https://github.com/varun1505/open-ephemeris#readme",
+  "bugs": {
+    "url": "https://github.com/varun1505/open-ephemeris/issues"
   }
 }

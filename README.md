@@ -1,0 +1,96 @@
+# open-sweph
+
+**A drop-in replacement for [`sweph`](https://github.com/timotejroiko/sweph) (the Swiss Ephemeris for Node), under the MIT license.**
+
+Change one line:
+
+```diff
+- import sweph from 'sweph';
++ import sweph from 'open-sweph';
+```
+
+Every function and constant of `sweph` exists with the same name, arguments and return shape. It is pure TypeScript, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers.
+
+## Why
+
+The Swiss Ephemeris is licensed AGPL-3.0, or under a paid commercial license. If you run it behind a network service, the AGPL requires you to offer your source code to its users. open-sweph is an independent reimplementation under MIT. You can use it anywhere.
+
+It contains **no Swiss Ephemeris code**. It is written from public astronomy literature: IAU/IERS standards, the Explanatory Supplement, Meeus and published papers. The real `sweph` is used only as a black box in the test suite, to check that results match. It is never shipped.
+
+## Install
+
+```bash
+npm install open-sweph
+```
+
+```js
+import sweph from 'open-sweph';          // or: import * as sweph from 'open-sweph'
+const { constants: C } = sweph;          // or: const sweph = require('open-sweph')
+
+sweph.set_sid_mode(C.SE_SIDM_LAHIRI, 0, 0);
+const jd = sweph.julday(2024, 1, 1, 12, C.SE_GREG_CAL);
+const moon = sweph.calc_ut(jd, C.SE_MOON, C.SEFLG_SPEED | C.SEFLG_SIDEREAL);
+console.log(moon.data[0]); // sidereal longitude
+```
+
+## Accuracy
+
+The ephemeris engine is swappable. The default engine is [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT). It is pure JavaScript and needs no data files.
+
+Worst-case differences from `sweph` (with its full `.se1` files), 1900–2100:
+
+| What | Difference |
+|---|---|
+| Sun | under 3″ |
+| Moon | under 5″ |
+| Mercury – Pluto | 10–22″ |
+| Mean node, mean apogee | under 1″ |
+| True node | under 25″ |
+| Osculating apogee | under 800″ (very sensitive to the Moon model) |
+| All 47 ayanamsas | under 0.01″ (precession-based); under 0.1″ (star-based, AD 1000–3000) |
+| Delta T | within 0.1 s, 5000 BC – AD 2024 |
+| Sidereal time | within 0.01 s, 1850–2049 |
+| Calendar, dates, UTC, leap seconds | exact |
+
+For astrology, 20″ is a few seconds of time at the ascendant. It is far below anything a chart shows. If you need Swiss-Ephemeris-level precision, plug in a more precise engine (see below).
+
+### Known differences
+
+- **Asteroids, Chiron, Pholus, and bodies 15–20 and 10000+** need asteroid data. The default engine has none, so these return `flag: -1` with an error message, as `sweph` does when an asteroid file is missing.
+- **Interpolated apogee/perigee (21, 22)** and **fictitious bodies (40+)** are not supported yet.
+- **Sidereal time outside 1850–2050**: `sweph` switches to its own long-term model. open-sweph uses the IAU 2006 model at all dates. They differ by 0.13 s in 2050–2100 and by more in antiquity, which moves house cusps for ancient dates.
+- `SE_SIDBIT_SSY_PLANE` is not supported yet. `SE_SIDBIT_ECL_DATE` and `SE_SIDBIT_NO_PREC_OFFSET` are treated like the default; they change results by under 0.2″.
+- `version()` returns `"2.10.03-open-sweph.<version>"`.
+
+## Swapping the engine
+
+```ts
+import { setEngine, type EphemerisEngine } from 'open-sweph';
+
+const myEngine: EphemerisEngine = {
+  name: 'my-engine',
+  bodies: new Set(['Sun', 'Moon', 'Mercury', /* ... */]),
+  range: [startJdTT, endJdTT],
+  barycentric(body, tt) { /* return { pos: [x,y,z] AU, vel: [vx,vy,vz] AU/day } in ICRS */ },
+  geocentricMoon(tt) { /* same, Earth-centred */ },
+};
+setEngine(myEngine);
+```
+
+An engine only supplies geometric positions. open-sweph does everything else: light time, aberration, deflection, precession, nutation, sidereal, houses, eclipses and so on.
+
+## Development
+
+```bash
+npm install
+npm run typecheck
+npm test
+```
+
+The tests compare every function with the real `sweph`. For full precision they need the Swiss Ephemeris data files in `test/ephe/` (`sepl_18.se1`, `semo_18.se1`, `seas_18.se1`, `sefstars.txt`), downloaded from the [Swiss Ephemeris repository](https://github.com/aloistr/swisseph/tree/master/ephe). They are not committed. Without them, the reference falls back to its Moshier model and some tolerances fail.
+
+## License
+
+MIT. See [LICENSE](LICENSE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Part of the precession and nutation code is ported from ERFA (BSD-3-Clause).
+
+"Swiss Ephemeris" is a trademark of Astrodienst AG. This project is not affiliated with or endorsed by Astrodienst.

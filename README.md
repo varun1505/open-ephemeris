@@ -17,6 +17,15 @@ The Swiss Ephemeris is licensed AGPL-3.0, or under a paid commercial license. If
 
 It contains **no Swiss Ephemeris code**. It is written from public astronomy literature: IAU/IERS standards, the Explanatory Supplement, Meeus and published papers. The real `sweph` is used only as a black box in the test suite, to check that results match. It is never shipped.
 
+## Who it's for
+
+- **Astrology apps, websites and APIs**: Western, Vedic (Jyotish), Hellenistic, Uranian.
+- **Closed-source and paid products.** The MIT license only asks you to keep its notice.
+- **Calendars and almanacs**: panchang, sunrise and moonrise, eclipse and moon-phase tools.
+- **Education** and hobby astronomy.
+
+It is not meant for work that needs sub-arcsecond positions, such as spacecraft navigation or research-grade occultation timing. Use a JPL ephemeris for that.
+
 ## Install
 
 ```bash

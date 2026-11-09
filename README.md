@@ -1,15 +1,10 @@
 # open-ephemeris
 
-**A drop-in replacement for [`sweph`](https://github.com/timotejroiko/sweph) (the Swiss Ephemeris for Node), under the MIT license.**
+**Planet positions, houses, ayanamsas, nakshatras, eclipses and rise times for JavaScript and TypeScript. MIT licensed.**
 
-Change one line:
+It is pure TypeScript, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers.
 
-```diff
-- import sweph from 'sweph';
-+ import sweph from 'open-ephemeris';
-```
-
-Every function and constant of `sweph` exists with the same name, arguments and return shape. It is pure TypeScript, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers.
+Its API is the same as [`sweph`](https://github.com/timotejroiko/sweph), the Node binding of the Swiss Ephemeris. Start a new project with it, or switch an existing sweph project by changing one import (see [Coming from sweph](#coming-from-sweph)).
 
 ## Why
 
@@ -32,15 +27,96 @@ It is not meant for work that needs sub-arcsecond positions, such as spacecraft 
 npm install open-ephemeris
 ```
 
-```js
-import sweph from 'open-ephemeris';          // or: import * as sweph from 'open-ephemeris'
-const { constants: C } = sweph;          // or: const sweph = require('open-ephemeris')
+## Quick start
 
-sweph.set_sid_mode(C.SE_SIDM_LAHIRI, 0, 0);
-const jd = sweph.julday(2024, 1, 1, 12, C.SE_GREG_CAL);
-const moon = sweph.calc_ut(jd, C.SE_MOON, C.SEFLG_SPEED | C.SEFLG_SIDEREAL);
-console.log(moon.data[0]); // sidereal longitude
+```js
+import eph from 'open-ephemeris';     // or: const eph = require('open-ephemeris')
+const C = eph.constants;
 ```
+
+The name `eph` is only a choice. You can also import just the functions you use:
+
+```js
+import { calc_ut, houses, constants as C } from 'open-ephemeris';
+```
+
+Every function returns plain objects. Positions are in degrees. Times are Julian days.
+
+**1. Turn a birth time into a Julian day.** Give the time in UTC. For a birth at 10:00 IST, pass 04:30.
+
+```js
+const t = eph.utc_to_jd(1990, 8, 15, 4, 30, 0, C.SE_GREG_CAL);
+const jd = t.data[1]; // [0] is TT, [1] is UT. Most functions ending in _ut want [1].
+```
+
+**2. Planet positions (tropical).**
+
+```js
+const sun = eph.calc_ut(jd, C.SE_SUN, C.SEFLG_SPEED);
+sun.data[0];          // longitude: 142.1051
+sun.data[3] < 0;      // speed below zero means retrograde
+```
+
+Bodies: `SE_SUN`, `SE_MOON`, `SE_MERCURY` … `SE_PLUTO`, `SE_MEAN_NODE`, `SE_TRUE_NODE`, `SE_MEAN_APOG` (Lilith).
+
+**3. Sidereal positions (Vedic).** Set the ayanamsa once, then add `SEFLG_SIDEREAL`.
+
+```js
+eph.set_sid_mode(C.SE_SIDM_LAHIRI, 0, 0);
+const flags = C.SEFLG_SIDEREAL | C.SEFLG_SPEED;
+
+const moon = eph.calc_ut(jd, C.SE_MOON, flags).data[0];      // 48.6327 (Taurus)
+const rahu = eph.calc_ut(jd, C.SE_TRUE_NODE, flags).data[0]; // 283.5023
+const ketu = (rahu + 180) % 360;
+const nakshatra = Math.floor(moon / (360 / 27));             // 3 = Rohini (0 = Ashwini)
+const ayanamsa = eph.get_ayanamsa_ex_ut(jd, C.SEFLG_SWIEPH).data; // 23.7301
+```
+
+All 47 ayanamsas are available: `SE_SIDM_RAMAN`, `SE_SIDM_KRISHNAMURTI`, `SE_SIDM_TRUE_CITRA` and the rest.
+
+**4. Ascendant and houses.** Latitude and longitude are in degrees, east and north positive.
+
+```js
+const h = eph.houses(jd, 12.97, 77.59, 'P'); // Placidus, Bangalore
+h.data.points[0]; // ascendant: 198.18
+h.data.points[1]; // MC: 106.99
+h.data.houses;    // 12 cusps
+
+// Sidereal whole-sign houses
+const w = eph.houses_ex2(jd, C.SEFLG_SIDEREAL, 12.97, 77.59, 'W');
+w.data.points[0]; // sidereal ascendant: 174.45
+```
+
+House systems: `'P'` Placidus, `'K'` Koch, `'W'` whole sign, `'E'` equal, `'O'` Porphyry, `'B'` Alcabitius, and more.
+
+**5. Sunrise.** The location is `[longitude, latitude, altitude in metres]`.
+
+```js
+const r = eph.rise_trans(jd - 0.5, C.SE_SUN, null, C.SEFLG_SWIEPH, C.SE_CALC_RISE, [77.59, 12.97, 920], 0, 0);
+eph.jdut1_to_utc(r.data, C.SE_GREG_CAL); // { year: 1990, month: 8, day: 15, hour: 0, minute: 37, ... } UTC
+```
+
+Use `SE_CALC_SET` for sunset. Pass `SE_MOON` for moonrise.
+
+**6. Next solar eclipse.**
+
+```js
+const e = eph.sol_eclipse_when_glob(jd, C.SEFLG_SWIEPH, 0, false);
+eph.revjul(e.data[0], C.SE_GREG_CAL); // { year: 1991, month: 1, day: 15, hour: 23.88 }
+```
+
+There are 102 functions in all, covering lunar eclipses, occultations, fixed stars, planetary phenomena, heliacal risings and crossings. Each one works the same way as in sweph. The [Swiss Ephemeris programmer's documentation](https://www.astro.com/swisseph/swephprg.htm) describes what each function does. The TypeScript types in this package list every argument.
+
+## Coming from sweph
+
+Change one line:
+
+```diff
+- import sweph from 'sweph';
++ import sweph from 'open-ephemeris';
+```
+
+Every function and constant of `sweph` exists with the same name, arguments and return shape. You can delete your `.se1` data files. Leaving them does no harm. Keep the `set_ephe_path` call only if you use your own `sefstars.txt` for fixed stars: open-ephemeris reads it from that path.
 
 ## Accuracy
 

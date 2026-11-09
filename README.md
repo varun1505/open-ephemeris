@@ -4,7 +4,15 @@
 
 It is pure TypeScript, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers.
 
-Its API is the same as [`sweph`](https://github.com/timotejroiko/sweph), the Node binding of the Swiss Ephemeris. Start a new project with it, or switch an existing sweph project by changing one import (see [Coming from sweph](#coming-from-sweph)).
+Use it in two ways:
+
+- **Start a new project with it.** See the [Quick start](#quick-start).
+- **Use it as a drop-in replacement for [`sweph`](https://github.com/timotejroiko/sweph)**, the Node binding of the Swiss Ephemeris. Change one import and nothing else. See [Coming from sweph](#coming-from-sweph).
+
+```diff
+- import sweph from 'sweph';
++ import sweph from 'open-ephemeris';
+```
 
 ## Why
 

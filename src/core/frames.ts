@@ -8,6 +8,7 @@
 
 import { ARCSEC, DEG, J2000, Mat3, Vec3, degnorm, mxm, mxv, mtxv, rotX, rotZ } from './math.ts';
 import { ltpb, nut00b } from './erfa.ts';
+import { memo } from './memo.ts';
 
 const cent = (tt: number) => (tt - J2000) / 36525;
 
@@ -32,31 +33,18 @@ export function precessionMatrixP03(tt: number): Mat3 {
   return mxm(rotX(-epsa), mxm(rotZ(-psib), mxm(rotX(phib), rotZ(gamb))));
 }
 
-const precCache = { tt: NaN, m: null as Mat3 | null };
-
 /**
  * Bias-precession matrix: rotates a vector from the ICRS (J2000 mean equator)
  * to the mean equator and equinox of date.
  */
-export function precessionMatrix(tt: number): Mat3 {
-  if (precCache.tt !== tt || !precCache.m) {
-    precCache.tt = tt;
-    precCache.m = ltpb(tt);
-  }
-  return precCache.m;
-}
+export const precessionMatrix: (tt: number) => Mat3 = memo(16, ltpb);
 
-const nutCache = { tt: NaN, dpsi: 0, deps: 0 };
+const nut = memo(16, (tt: number) => nut00b(tt));
 
 /** Nutation in longitude and obliquity, radians. */
 export function nutation(tt: number): { dpsi: number; deps: number } {
-  if (nutCache.tt !== tt) {
-    const [dpsi, deps] = nut00b(tt);
-    nutCache.tt = tt;
-    nutCache.dpsi = dpsi;
-    nutCache.deps = deps;
-  }
-  return { dpsi: nutCache.dpsi, deps: nutCache.deps };
+  const [dpsi, deps] = nut(tt);
+  return { dpsi, deps };
 }
 
 export function trueObliquity(tt: number): number {
@@ -64,7 +52,9 @@ export function trueObliquity(tt: number): number {
 }
 
 /** Nutation matrix: mean equator of date to true equator of date. */
-export function nutationMatrix(tt: number): Mat3 {
+export const nutationMatrix: (tt: number) => Mat3 = memo(16, nutationMatrixRaw);
+
+function nutationMatrixRaw(tt: number): Mat3 {
   const eps = meanObliquity(tt);
   const { dpsi, deps } = nutation(tt);
   return mxm(rotX(-(eps + deps)), mxm(rotZ(-dpsi), rotX(eps)));

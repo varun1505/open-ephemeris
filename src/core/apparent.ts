@@ -58,7 +58,8 @@ export function lightTime(posAt: (tt: number) => Vec3, observer: Vec3, tt: numbe
   let pos = posAt(tt);
   for (let i = 0; i < 4; i++) {
     const next = norm(sub(pos, observer)) / C_AUDAY;
-    if (Math.abs(next - tau) < 1e-12) { tau = next; break; }
+    // 1e-9 day is 0.1 ms: far below any position effect.
+    if (Math.abs(next - tau) < 1e-9) { tau = next; break; }
     tau = next;
     pos = posAt(tt - tau);
   }

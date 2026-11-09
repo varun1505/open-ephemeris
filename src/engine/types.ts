@@ -18,9 +18,9 @@ export interface StateVector {
 /**
  * The swappable part of open-sweph: a source of geometric positions.
  *
- * All vectors are barycentric, in the ICRF (J2000 mean equator), geometric
- * (no light time, no aberration), at the given TT Julian day. The core applies
- * every correction on top of this.
+ * All vectors are in the ICRF (J2000 mean equator), geometric (no light time,
+ * no aberration), at the given TT Julian day. The core applies every
+ * correction on top of this.
  */
 export interface EphemerisEngine {
   readonly name: string;
@@ -28,10 +28,15 @@ export interface EphemerisEngine {
   readonly bodies: ReadonlySet<EngineBody>;
   /** Valid TT Julian day range, inclusive. */
   readonly range: readonly [number, number];
-  barycentric(body: EngineBody, tt: number): StateVector;
-  /**
-   * Geocentric Moon. Engines often model the Moon relative to the Earth, so
-   * this avoids the round trip through the barycentre.
-   */
+  /** Heliocentric state. heliocentric('Sun') is zero. */
+  heliocentric(body: EngineBody, tt: number): StateVector;
+  /** The Sun relative to the solar system barycentre. Changes slowly; the core interpolates it. */
+  sunBarycentric(tt: number): StateVector;
+  /** Geocentric Moon. */
   geocentricMoon(tt: number): StateVector;
+}
+
+/** What the core sees: an engine plus barycentric states built from it, with caching. */
+export interface ResolvedEngine extends EphemerisEngine {
+  barycentric(body: EngineBody, tt: number): StateVector;
 }

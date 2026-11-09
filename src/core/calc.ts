@@ -114,24 +114,33 @@ function observer(tt: number, flags: number): StateVector {
   return earth;
 }
 
-function baryPos(body: EngineBody, tt: number): Vec3 {
+function baryState(body: EngineBody, tt: number): StateVector {
   const engine = getEngine();
-  if (body === 'Moon') return add(engine.barycentric('Earth', tt).pos, engine.geocentricMoon(tt).pos);
-  return engine.barycentric(body, tt).pos;
+  if (body === 'Moon') {
+    const e = engine.barycentric('Earth', tt), m = engine.geocentricMoon(tt);
+    return { pos: add(e.pos, m.pos), vel: add(e.vel, m.vel) };
+  }
+  return engine.barycentric(body, tt);
 }
 
 // --- planets ---------------------------------------------------------------
 
 /** Apparent (or geometric) observer-to-body vector in the ICRS, AU. */
 function planetIcrs(body: EngineBody, tt: number, flags: number): Vec3 {
-  return apparentIcrs((t) => baryPos(body, t), body === 'Sun', tt, flags);
+  return apparentIcrs(baryState(body, tt), body === 'Sun', tt, flags);
 }
 
-/** Apparent (or geometric) observer-to-body vector for any barycentric position source. */
-function apparentIcrs(posAt: (t: number) => Vec3, isSun: boolean, tt: number, flags: number): Vec3 {
+/**
+ * Apparent (or geometric) observer-to-body vector for a body whose
+ * barycentric state at tt is known. Light time is solved by moving the body
+ * back along its velocity: over a light time of at most a few hours the
+ * curvature of any orbit changes the result by far less than 0.001".
+ */
+function apparentIcrs(state: StateVector, isSun: boolean, tt: number, flags: number): Vec3 {
   const obs = observer(tt, flags);
   const geometricOnly = (flags & F.TRUEPOS) !== 0;
-  const { pos } = geometricOnly ? { pos: posAt(tt) } : lightTime(posAt, obs.pos, tt);
+  const posAt = (t: number): Vec3 => add(state.pos, scale(state.vel, t - tt));
+  const { pos } = geometricOnly ? { pos: state.pos } : lightTime(posAt, obs.pos, tt);
   const rel = sub(pos, obs.pos);
   const dist = norm(rel);
   if (dist === 0) return [0, 0, 0];
@@ -282,7 +291,11 @@ function bodyIcrs(tt: number, ipl: number, flags: number): Vec3 {
   if (ipl === BODY.INTP_APOG || ipl === BODY.INTP_PERG) return interpApsisIcrs(tt, ipl);
   if (isFictitious(ipl)) {
     const engine = getEngine();
-    return apparentIcrs((t) => add(engine.barycentric('Sun', t).pos, fictitiousHelio(ipl, t)), false, tt, flags);
+    const sun = engine.barycentric('Sun', tt);
+    // Velocity by a short difference of the two-body orbit.
+    const a = fictitiousHelio(ipl, tt - 0.01), b = fictitiousHelio(ipl, tt + 0.01);
+    const vel = add(sun.vel, scale(sub(b, a), 1 / 0.02));
+    return apparentIcrs({ pos: add(sun.pos, fictitiousHelio(ipl, tt)), vel }, false, tt, flags);
   }
   throw new CalcError(unsupportedMessage(ipl));
 }

@@ -1,3 +1,3 @@
 export function notImplemented(name: string): never {
-  throw new Error(`open-sweph: ${name} is not implemented yet`);
+  throw new Error(`open-ephemeris: ${name} is not implemented yet`);
 }

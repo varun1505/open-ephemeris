@@ -1,9 +1,9 @@
 /**
- * open-sweph: a drop-in, MIT-licensed replacement for the `sweph` package.
+ * open-ephemeris: a drop-in, MIT-licensed replacement for the `sweph` package.
  *
  * Every function and constant of sweph is exported with the same name,
  * arguments and return shape. Replace `from 'sweph'` with
- * `from 'open-sweph'` and nothing else changes.
+ * `from 'open-ephemeris'` and nothing else changes.
  */
 
 import { constants } from './constants.ts';

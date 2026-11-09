@@ -167,7 +167,7 @@ describe.skipIf(!HAS_FILE)('fixstar: sefstars.txt from the ephemeris path (file 
 });
 
 describe.skipIf(!HAS_FILE)('fixstar: a user file with other frames and bad lines', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'open-sweph-stars-'));
+  const dir = mkdtempSync(join(tmpdir(), 'open-ephemeris-stars-'));
   for (const f of ['sepl_18.se1', 'semo_18.se1', 'seas_18.se1']) symlinkSync(join(EPHE, f), join(dir, f));
   writeFileSync(join(dir, 'sefstars.txt'), [
     '# test file',

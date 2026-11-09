@@ -35,15 +35,15 @@ function lonSpeed(tt: number, ipl: number, flags: number): [number, number] {
     throw e;
   }
   const [lon, , , spd] = r.data;
-  if (!Number.isFinite(lon) || !Number.isFinite(spd)) throw new CrossError('open-sweph: date outside the ephemeris range');
+  if (!Number.isFinite(lon) || !Number.isFinite(spd)) throw new CrossError('open-ephemeris: date outside the ephemeris range');
   return [lon, spd];
 }
 
 /** Checks shared by every crossing search. */
 function checkInputs(x: number, tt: number, flags: number): void {
-  if (!Number.isFinite(x) || !Number.isFinite(tt)) throw new CrossError('open-sweph: invalid crossing input');
+  if (!Number.isFinite(x) || !Number.isFinite(tt)) throw new CrossError('open-ephemeris: invalid crossing input');
   if ((flags & F.TOPOCTR) && !state.topo) throw new CrossError('geographic position has not been set');
-  if (flags & (F.XYZ | F.RADIANS)) throw new CrossError('open-sweph: XYZ and RADIANS flags are not supported for crossings');
+  if (flags & (F.XYZ | F.RADIANS)) throw new CrossError('open-ephemeris: XYZ and RADIANS flags are not supported for crossings');
 }
 
 /** Newton search for lon(t) = x, starting at t0. */
@@ -95,7 +95,7 @@ export function mooncrossNodeTT(tt: number, flags: number): { tt: number; lon: n
   const step = 1;
   let t = tt;
   let a = moonLat(t, flags)[1]!;
-  if (!Number.isFinite(a)) throw new CrossError('open-sweph: date outside the ephemeris range');
+  if (!Number.isFinite(a)) throw new CrossError('open-ephemeris: date outside the ephemeris range');
   // Step forward until the latitude changes sign; nodes are ~13.6 days apart.
   for (let i = 0; i < 40; i++) {
     const b = moonLat(t + step, flags)[1]!;
@@ -167,5 +167,5 @@ function bisect(ipl: number, x: number, tt: number, dir: number, n: number, f: n
     }
     t = t2; a = b;
   }
-  throw new CrossError('open-sweph: crossing not found');
+  throw new CrossError('open-ephemeris: crossing not found');
 }

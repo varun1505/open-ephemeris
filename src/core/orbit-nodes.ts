@@ -318,7 +318,7 @@ export function nodApsTT(tt: number, ipl: number, iflag: number, method: number)
     flag: -1, error, data: { ascending: zero(), descending: zero(), perihelion: zero(), aphelion: zero() },
   });
   if (ipl !== BODY.MOON && ENGINE_BODY[ipl] === undefined) {
-    if ((ipl >= 15 && ipl <= 20) || ipl >= 10000) return fail(`open-sweph: body ${ipl} (asteroid) needs an engine with asteroid data`);
+    if ((ipl >= 15 && ipl <= 20) || ipl >= 10000) return fail(`open-ephemeris: body ${ipl} (asteroid) needs an engine with asteroid data`);
     return fail(`nodes/apsides for planet ${String(ipl).padStart(5)} are not implemented`);
   }
   if ((iflag & F.TOPOCTR) && !state.topo) return fail('geographic position has not been set');

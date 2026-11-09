@@ -77,7 +77,7 @@ function filterCanMatch(accept: (t: number) => boolean): boolean {
   return kinds.some(accept);
 }
 
-const NOT_FOUND = 'open-sweph: no eclipse of the requested type exists';
+const NOT_FOUND = 'open-ephemeris: no eclipse of the requested type exists';
 
 // --- targets -----------------------------------------------------------------------
 

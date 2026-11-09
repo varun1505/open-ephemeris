@@ -62,7 +62,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## Astronomy Engine
 
-open-sweph depends on Astronomy Engine (https://github.com/cosinekitty/astronomy), MIT license, Copyright (c) Don Cross.
+open-ephemeris depends on Astronomy Engine (https://github.com/cosinekitty/astronomy), MIT license, Copyright (c) Don Cross.
 
 ## Data
 

@@ -60,11 +60,11 @@ export function set_interpolate_nut(do_interpolate: boolean): void {
 }
 
 export function version(): string {
-  return `${SWEPH_API_VERSION}-open-sweph.${OPEN_SWEPH_VERSION}`;
+  return `${SWEPH_API_VERSION}-open-ephemeris.${OPEN_SWEPH_VERSION}`;
 }
 
 export function get_library_path(): string {
-  return 'open-sweph';
+  return 'open-ephemeris';
 }
 
 export interface GetCurrentFileData { path: string; start: number; end: number; denum: number }

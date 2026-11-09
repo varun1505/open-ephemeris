@@ -41,7 +41,7 @@ export function nod_aps_ut(tjd_ut: number, ipl: number, iflag: number, method: n
 
 function elementsError(ipl: number): string | null {
   if (orbitSupported(ipl)) return null;
-  if ((ipl >= 15 && ipl <= 20) || ipl >= 10000) return `open-sweph: body ${ipl} (asteroid) needs an engine with asteroid data`;
+  if ((ipl >= 15 && ipl <= 20) || ipl >= 10000) return `open-ephemeris: body ${ipl} (asteroid) needs an engine with asteroid data`;
   return `error in swe_get_orbital_elements(): object ${ipl} not valid\n`;
 }
 

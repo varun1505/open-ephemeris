@@ -124,7 +124,7 @@ function nextLunar(startUt: number, backwards: boolean, accept: (e: LunarEclipse
   return null;
 }
 
-const NOT_FOUND = 'open-sweph: no eclipse of the requested type exists';
+const NOT_FOUND = 'open-ephemeris: no eclipse of the requested type exists';
 const utOr0 = (t: number) => (Number.isFinite(t) ? ttToUt(t) : 0);
 
 export function lunarSearch(tjd_start: number, ifltype: number, backwards: boolean): { flag: number; error: string; data: number[] } {

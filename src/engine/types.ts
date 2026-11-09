@@ -16,7 +16,7 @@ export interface StateVector {
 }
 
 /**
- * The swappable part of open-sweph: a source of geometric positions.
+ * The swappable part of open-ephemeris: a source of geometric positions.
  *
  * All vectors are in the ICRF (J2000 mean equator), geometric (no light time,
  * no aberration), at the given TT Julian day. The core applies every

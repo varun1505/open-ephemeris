@@ -1,5 +1,5 @@
 {
-  "name": "open-sweph",
+  "name": "open-ephemeris",
   "version": "0.1.0",
   "description": "Drop-in, MIT-licensed replacement for the sweph (Swiss Ephemeris) Node API. Pure TypeScript, swappable ephemeris engine.",
   "main": "./dist/index.cjs",
@@ -48,6 +48,6 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/varun1505/open-sweph.git"
+    "url": "git+https://github.com/varun1505/open-ephemeris.git"
   }
 }

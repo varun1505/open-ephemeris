@@ -504,7 +504,7 @@ export function computeHouses(hsysArg: string, armc: number, phi: number, eps: n
     flag = -1;
     error = eps === 0 && (sys === 'P' || sys === 'G') && Math.abs(phi) < 90 ? 'very close to polar circle, switched to Porphyry' : 'within polar circle, switched to Porphyry';
   }
-  if (sys === 'J') { flag = -1; error = 'open-sweph: Savard-A houses (J) are not implemented, switched to Porphyry'; }
+  if (sys === 'J') { flag = -1; error = 'open-ephemeris: Savard-A houses (J) are not implemented, switched to Porphyry'; }
   const cuspsOut = new Array(n).fill(0);
   const len = r.polarFallback ? 12 : Math.min(n, r.cusps.length - 1);
   for (let i = 0; i < len; i++) cuspsOut[i] = r.cusps[i + 1]!;
@@ -778,7 +778,7 @@ export function housePosition(hsysIn: string, armc: number, phi: number, eps: nu
       break;
     }
     case 'J':
-      return { error: 'open-sweph: house_pos for Savard-A (J) is not implemented', data: 0 };
+      return { error: 'open-ephemeris: house_pos for Savard-A (J) is not implemented', data: 0 };
     case 'R':
       pos = interpolate(cv.map((w) => nsEquator(f, w)), nsEquator(f, v));
       break;

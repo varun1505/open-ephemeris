@@ -30,7 +30,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Downloads are cached (default: node_modules/.cache, which git ignores).
-const cache = process.argv[2] ?? join(root, 'node_modules', '.cache', 'open-sweph-stars');
+const cache = process.argv[2] ?? join(root, 'node_modules', '.cache', 'open-ephemeris-stars');
 mkdirSync(cache, { recursive: true });
 
 // The Harvard mirror of VizieR answered when the Strasbourg host timed out.

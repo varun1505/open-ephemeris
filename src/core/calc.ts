@@ -312,13 +312,13 @@ function bodyFrameVector(tt: number, ipl: number, flags: number): Vec3 {
 function unsupportedMessage(ipl: number): string {
   const fict = (n: number) => `error no elements for fictitious body no ${String(n - 40).padStart(7)}`;
   // Messages follow sweph's wording for a missing data file, without a path.
-  if (ipl >= 15 && ipl <= 20) return "SwissEph file 'seas_18.se1' not found (open-sweph: asteroids need an engine with asteroid data)";
+  if (ipl >= 15 && ipl <= 20) return "SwissEph file 'seas_18.se1' not found (open-ephemeris: asteroids need an engine with asteroid data)";
   if (ipl >= 40 && ipl < 1000) return fict(ipl);
-  if (ipl >= 9000 && ipl < 10000) return `SwissEph file 'sepm${ipl}.se1' not found (open-sweph: planetary moons are not supported)`;
+  if (ipl >= 9000 && ipl < 10000) return `SwissEph file 'sepm${ipl}.se1' not found (open-ephemeris: planetary moons are not supported)`;
   if (ipl >= 10000) {
     const n = ipl - 10000;
     const file = `se${String(n).padStart(5, '0')}${n < 100000 ? 's' : ''}.se1`;
-    return `SwissEph file '${file}' not found (open-sweph: asteroids need an engine with asteroid data)`;
+    return `SwissEph file '${file}' not found (open-ephemeris: asteroids need an engine with asteroid data)`;
   }
   return `illegal planet number ${ipl}.`;
 }

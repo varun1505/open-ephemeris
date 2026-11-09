@@ -141,6 +141,23 @@ describe('fictitious bodies 40-54', () => {
   });
 });
 
+describe('interpolated apogee and perigee (21, 22)', () => {
+  // Fitted series, valid 1800-2400 (the perigee swings by +-25 degrees).
+  const cases: [number, number, number, number, number][] = [
+    // body, y0, y1, lon", lat"
+    [21, 1800, 2150, 80, 30], [21, 2150, 2400, 130, 30], [22, 1800, 2150, 300, 120], [22, 2150, 2400, 1100, 170],
+  ];
+  for (const [b, y0, y1, tl, tb] of cases) it(`body ${b} ${y0}-${y1}`, () => {
+    for (const jd of sampleJd(150, y0, y1)) {
+      const r = ref.calc_ut(jd, b, S), o = ours.calc_ut(jd, b, S);
+      expect(o.flag).toBe(r.flag);
+      expect(Math.abs(arcsec(o.data[0], r.data[0])), `${b} ${jd}`).toBeLessThan(tl);
+      expect(Math.abs(o.data[1] - r.data[1]) * 3600).toBeLessThan(tb);
+      expect(Math.abs(o.data[2] - r.data[2]) / r.data[2]).toBeLessThan(2e-4);
+    }
+  });
+});
+
 describe('calc_pctr', () => {
   it('planet seen from another planet', () => {
     for (const [ipl, ctr] of [[4, 0], [0, 4], [5, 4], [1, 3], [3, 5]]) for (const jd of JDS.slice(0, 15)) {

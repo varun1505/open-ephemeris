@@ -11,6 +11,7 @@ import * as AE from 'astronomy-engine';
 import { aberrate, deflect, lightTime } from './apparent.ts';
 import { ayanamsaMean, siderealEpoch } from './ayanamsa.ts';
 import { fictitiousHelio, isFictitious } from './fictitious.ts';
+import { APSIDES, type Series } from './apsides-data.ts';
 
 const SE_SIDBIT_ECL_T0 = 256;
 import {
@@ -177,13 +178,42 @@ function meanNodeIcrs(tt: number): Vec3 {
   return meanEclipticOfDateToIcrs(fromPolar(meanNodeLon(tt) * DEG, 0, MOON_A_KM / KM_PER_AU), tt);
 }
 
-function meanApogeeIcrs(tt: number): Vec3 {
+/** Mean apogee on the mean ecliptic of date: [lon rad, lat rad, dist AU]. */
+function meanApogeePolar(tt: number): Vec3 {
   const node = meanNodeLon(tt) * DEG;
   const u = (meanPerigeeLon(tt) + 180) * DEG - node;
   const lon = node + Math.atan2(Math.cos(MOON_I) * Math.sin(u), Math.cos(u));
   const lat = Math.asin(Math.sin(MOON_I) * Math.sin(u));
-  return meanEclipticOfDateToIcrs(fromPolar(lon, lat, MOON_A_KM * (1 + MOON_E) / KM_PER_AU), tt);
+  return [lon, lat, MOON_A_KM * (1 + MOON_E) / KM_PER_AU];
 }
+
+function meanApogeeIcrs(tt: number): Vec3 {
+  const [lon, lat, r] = meanApogeePolar(tt);
+  return meanEclipticOfDateToIcrs(fromPolar(lon, lat, r), tt);
+}
+
+/** Interpolated ("natural") apogee or perigee: mean apogee plus a periodic series. */
+function interpApsisIcrs(tt: number, ipl: 21 | 22): Vec3 {
+  const t = (tt - J2000) / 36525;
+  const D = (297.8501921 + 445267.1114034 * t) * DEG, M = (357.5291092 + 35999.0502909 * t) * DEG;
+  const Mp = (134.9633964 + 477198.8675055 * t) * DEG, Fa = (93.272095 + 483202.0175233 * t) * DEG;
+  const sum = ({ args, coef }: Series) => {
+    let v = coef[0]![0]!;
+    for (let i = 0; i < args.length; i++) {
+      const a = args[i]!, c = coef[i + 1]!;
+      const x = a[0]! * D + a[1]! * M + a[2]! * Mp + a[3]! * Fa;
+      v += c[0]! * Math.sin(x) + c[1]! * Math.cos(x);
+    }
+    return v;
+  };
+  const s = APSIDES[ipl];
+  const [lon, , r] = meanApogeePolar(tt);
+  const l = lon + (ipl === 22 ? Math.PI : 0) + sum(s.lon) * ARCSEC_RAD;
+  const plane = Math.asin(Math.sin(MOON_I) * Math.sin(l - meanNodeLon(tt) * DEG));
+  return meanEclipticOfDateToIcrs(fromPolar(l, plane + sum(s.lat) * ARCSEC_RAD, r + sum(s.dist) * 1e-6), tt);
+}
+
+const ARCSEC_RAD = Math.PI / 648000;
 
 /**
  * Geocentric Moon state rotated onto the ecliptic of date. The osculating node
@@ -249,6 +279,7 @@ function bodyIcrs(tt: number, ipl: number, flags: number): Vec3 {
   if (ipl === BODY.MEAN_APOG) return meanApogeeIcrs(tt);
   if (ipl === BODY.TRUE_NODE) return trueNodeIcrs(tt, flags);
   if (ipl === BODY.OSCU_APOG) return oscuApogeeIcrs(tt, flags);
+  if (ipl === BODY.INTP_APOG || ipl === BODY.INTP_PERG) return interpApsisIcrs(tt, ipl);
   if (isFictitious(ipl)) {
     const engine = getEngine();
     return apparentIcrs((t) => add(engine.barycentric('Sun', t).pos, fictitiousHelio(ipl, t)), false, tt, flags);
@@ -269,7 +300,6 @@ function unsupportedMessage(ipl: number): string {
   const fict = (n: number) => `error no elements for fictitious body no ${String(n - 40).padStart(7)}`;
   // Messages follow sweph's wording for a missing data file, without a path.
   if (ipl >= 15 && ipl <= 20) return "SwissEph file 'seas_18.se1' not found (open-sweph: asteroids need an engine with asteroid data)";
-  if (ipl === 21 || ipl === 22) return `open-sweph: body ${ipl} (interpolated apsis) is not supported yet`;
   if (ipl >= 40 && ipl < 1000) return fict(ipl);
   if (ipl >= 9000 && ipl < 10000) return `SwissEph file 'sepm${ipl}.se1' not found (open-sweph: planetary moons are not supported)`;
   if (ipl >= 10000) {

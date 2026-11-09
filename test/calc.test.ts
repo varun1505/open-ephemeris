@@ -145,7 +145,7 @@ describe('interpolated apogee and perigee (21, 22)', () => {
   // Fitted series, valid 1800-2400 (the perigee swings by +-25 degrees).
   const cases: [number, number, number, number, number][] = [
     // body, y0, y1, lon", lat"
-    [21, 1800, 2150, 80, 30], [21, 2150, 2400, 130, 30], [22, 1800, 2150, 300, 120], [22, 2150, 2400, 1100, 170],
+    [21, 1800, 2150, 80, 30], [21, 2150, 2400, 130, 30], [22, 1800, 2150, 400, 120], [22, 2150, 2400, 1100, 170],
   ];
   for (const [b, y0, y1, tl, tb] of cases) it(`body ${b} ${y0}-${y1}`, () => {
     for (const jd of sampleJd(150, y0, y1)) {

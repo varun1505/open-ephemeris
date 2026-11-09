@@ -57,7 +57,7 @@ For astrology, 20″ is a few seconds of time at the ascendant. It is far below 
 ### Known differences
 
 - **Asteroids, Chiron, Pholus, and bodies 15–20 and 10000+** need asteroid data. The default engine has none, so these return `flag: -1` with an error message, as `sweph` does when an asteroid file is missing.
-- **Interpolated apogee/perigee (21, 22)** use fitted series. For 1800–2150 they are within 80″ (apogee) and 300″ (perigee) of sweph. Outside 1800–2400 they get worse. **Planetary moons (9000+)** are not supported. Fictitious bodies 40–54 (Uranian planets etc.) are supported, within 20″ of sweph for 1800–2200.
+- **Interpolated apogee/perigee (21, 22)** use fitted series. For 1800–2150 they are within 80″ (apogee) and 400″ (perigee) of sweph. Outside 1800–2400 they get worse. **Planetary moons (9000+)** are not supported. Fictitious bodies 40–54 (Uranian planets etc.) are supported, within 20″ of sweph for 1800–2200.
 - **Sidereal time outside 1850–2050**: `sweph` switches to its own long-term model. open-sweph uses the IAU 2006 model at all dates. They differ by 0.13 s in 2050–2100 and by more in antiquity, which moves house cusps for ancient dates.
 - `SE_SIDBIT_SSY_PLANE` is not supported yet. `SE_SIDBIT_ECL_DATE` and `SE_SIDBIT_NO_PREC_OFFSET` are treated like the default; they change results by under 0.2″.
 - `version()` returns `"2.10.03-open-sweph.<version>"`.

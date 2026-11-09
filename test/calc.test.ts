@@ -115,6 +115,32 @@ describe('calc output modes', () => {
   });
 });
 
+describe('fictitious bodies 40-54', () => {
+  it('positions within 20" (1800-2200) and identical flags', () => {
+    for (const f of [S, S | C.SEFLG_HELCTR, S | C.SEFLG_EQUATORIAL, S | C.SEFLG_SIDEREAL]) {
+      both('set_sid_mode', C.SE_SIDM_LAHIRI, 0, 0);
+      for (let b = 40; b <= 54; b++) for (const jd of sampleJd(25, 1800, 2200)) {
+        const r = ref.calc_ut(jd, b, f), o = ours.calc_ut(jd, b, f);
+        // sweph reports SWIEPH or MOSEPH here depending on whether its planet
+        // file happens to be open already; compare the other bits.
+        expect(o.flag & ~7, `${b} ${f}`).toBe(r.flag & ~7);
+        expect(Math.abs(arcsec(o.data[0], r.data[0])), `${b} ${f} ${jd}`).toBeLessThan(20);
+        expect(Math.abs(o.data[2] - r.data[2]) / r.data[2]).toBeLessThan(1e-4);
+      }
+    }
+  });
+  it('within 90" over AD 1000-3000', () => {
+    for (let b = 40; b <= 54; b++) for (const jd of sampleJd(25, 1000, 3000)) {
+      expect(Math.abs(arcsec(ours.calc(jd, b, S).data[0], ref.calc(jd, b, S).data[0]))).toBeLessThan(90);
+    }
+  });
+  it('55+ are unknown, like sweph without a seorbel.txt entry', () => {
+    const r = ref.calc_ut(2451545, 55, S), o = ours.calc_ut(2451545, 55, S);
+    expect(o.flag).toBe(-1);
+    expect(o.error).toBe(r.error);
+  });
+});
+
 describe('calc_pctr', () => {
   it('planet seen from another planet', () => {
     for (const [ipl, ctr] of [[4, 0], [0, 4], [5, 4], [1, 3], [3, 5]]) for (const jd of JDS.slice(0, 15)) {
@@ -133,6 +159,9 @@ describe('errors and names', () => {
       expect(o.error.length).toBeGreaterThan(0);
       expect(o.data).toEqual([0, 0, 0, 0, 0, 0]);
     }
+  });
+  it('error messages for illegal and unknown bodies', () => {
+    for (const b of [23, 39, 55, 99, -2, 1000]) expect(ours.calc_ut(2451545, b, S).error, String(b)).toBe(ref.calc_ut(2451545, b, S).error);
   });
   it('get_planet_name', () => {
     for (const b of [-1, ...Array.from({ length: 23 }, (_, i) => i), 40, 48, 54, 55, 99, 10433]) {

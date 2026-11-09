@@ -10,6 +10,7 @@
 import * as AE from 'astronomy-engine';
 import { aberrate, deflect, lightTime } from './apparent.ts';
 import { ayanamsaMean, siderealEpoch } from './ayanamsa.ts';
+import { fictitiousHelio, isFictitious } from './fictitious.ts';
 
 const SE_SIDBIT_ECL_T0 = 256;
 import {
@@ -72,6 +73,27 @@ function topocentricOffset(tt: number): StateVector {
 /** Set while computing a planet-centric position (swe_calc_pctr). */
 let centerBody: EngineBody | null = null;
 
+/** Observer state (barycentric) for the given flags. Exported for fixed stars. */
+export function observerState(tt: number, flags: number): StateVector {
+  return observer(tt, flags);
+}
+
+/** Set while computing a body from an outside source (fixed stars). */
+let customSource: ((tt: number, flags: number) => Vec3) | null = null;
+
+/**
+ * Run the swe_calc output pipeline (frames, sidereal, polar or xyz, speeds,
+ * radians) on an apparent ICRS vector supplied by `source`.
+ */
+export function calcCustomTT(tt: number, iflag: number, source: (tt: number, flags: number) => Vec3): CalcResult {
+  customSource = source;
+  try {
+    return calcTT(tt, BODY.SUN, iflag);
+  } finally {
+    customSource = null;
+  }
+}
+
 function observer(tt: number, flags: number): StateVector {
   const engine = getEngine();
   if (centerBody) {
@@ -101,15 +123,19 @@ function baryPos(body: EngineBody, tt: number): Vec3 {
 
 /** Apparent (or geometric) observer-to-body vector in the ICRS, AU. */
 function planetIcrs(body: EngineBody, tt: number, flags: number): Vec3 {
+  return apparentIcrs((t) => baryPos(body, t), body === 'Sun', tt, flags);
+}
+
+/** Apparent (or geometric) observer-to-body vector for any barycentric position source. */
+function apparentIcrs(posAt: (t: number) => Vec3, isSun: boolean, tt: number, flags: number): Vec3 {
   const obs = observer(tt, flags);
-  const posAt = (t: number) => baryPos(body, t);
   const geometricOnly = (flags & F.TRUEPOS) !== 0;
   const { pos } = geometricOnly ? { pos: posAt(tt) } : lightTime(posAt, obs.pos, tt);
   const rel = sub(pos, obs.pos);
   const dist = norm(rel);
   if (dist === 0) return [0, 0, 0];
   let p = scale(rel, 1 / dist);
-  if (!(flags & F.NOGDEFL) && body !== 'Sun') {
+  if (!(flags & F.NOGDEFL) && !isSun) {
     const engine = getEngine();
     const tau = dist / 173.1446326742403;
     const sunThen = engine.barycentric('Sun', tt - tau).pos;
@@ -210,6 +236,7 @@ function oscuApogeeIcrs(tt: number, flags: number): Vec3 {
 
 /** ICRS vector of a body as the flags ask (apparent, geometric, centre). */
 function bodyIcrs(tt: number, ipl: number, flags: number): Vec3 {
+  if (customSource) return customSource(tt, flags);
   const planet = PLANET[ipl];
   if (planet) {
     if (centerBody) {
@@ -222,6 +249,10 @@ function bodyIcrs(tt: number, ipl: number, flags: number): Vec3 {
   if (ipl === BODY.MEAN_APOG) return meanApogeeIcrs(tt);
   if (ipl === BODY.TRUE_NODE) return trueNodeIcrs(tt, flags);
   if (ipl === BODY.OSCU_APOG) return oscuApogeeIcrs(tt, flags);
+  if (isFictitious(ipl)) {
+    const engine = getEngine();
+    return apparentIcrs((t) => add(engine.barycentric('Sun', t).pos, fictitiousHelio(ipl, t)), false, tt, flags);
+  }
   throw new CalcError(unsupportedMessage(ipl));
 }
 
@@ -235,10 +266,17 @@ function bodyFrameVector(tt: number, ipl: number, flags: number): Vec3 {
 }
 
 function unsupportedMessage(ipl: number): string {
-  if (ipl >= 15 && ipl <= 20) return `open-sweph: body ${ipl} (asteroid) needs an engine with asteroid data`;
+  const fict = (n: number) => `error no elements for fictitious body no ${String(n - 40).padStart(7)}`;
+  // Messages follow sweph's wording for a missing data file, without a path.
+  if (ipl >= 15 && ipl <= 20) return "SwissEph file 'seas_18.se1' not found (open-sweph: asteroids need an engine with asteroid data)";
   if (ipl === 21 || ipl === 22) return `open-sweph: body ${ipl} (interpolated apsis) is not supported yet`;
-  if (ipl >= 40 && ipl < 10000) return `error no elements for fictitious body no ${ipl - 40 + 1}`;
-  if (ipl >= 10000) return `open-sweph: asteroid ${ipl - 10000} needs an engine with asteroid data`;
+  if (ipl >= 40 && ipl < 1000) return fict(ipl);
+  if (ipl >= 9000 && ipl < 10000) return `SwissEph file 'sepm${ipl}.se1' not found (open-sweph: planetary moons are not supported)`;
+  if (ipl >= 10000) {
+    const n = ipl - 10000;
+    const file = `se${String(n).padStart(5, '0')}${n < 100000 ? 's' : ''}.se1`;
+    return `SwissEph file '${file}' not found (open-sweph: asteroids need an engine with asteroid data)`;
+  }
   return `illegal planet number ${ipl}.`;
 }
 

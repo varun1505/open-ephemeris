@@ -65,18 +65,22 @@ export interface FrameOptions {
   j2000?: boolean;
   /** Skip nutation; use the mean equator of date. */
   noNutation?: boolean;
+  /** With j2000: stay in the ICRS, without the frame bias. */
+  icrs?: boolean;
 }
 
 /** ICRS vector to equatorial coordinates of the requested frame. */
 export function icrsToEquatorOfDate(v: Vec3, tt: number, opt: FrameOptions = {}): Vec3 {
-  if (opt.j2000) return v;
+  // J2000 output is the mean J2000 frame: apply only the ICRS frame bias
+  // (the precession matrix at J2000 is pure bias), unless ICRS is asked for.
+  if (opt.j2000) return opt.icrs ? v : mxv(precessionMatrix(J2000), v);
   let r = mxv(precessionMatrix(tt), v);
   if (!opt.noNutation) r = mxv(nutationMatrix(tt), r);
   return r;
 }
 
 export function equatorOfDateToIcrs(v: Vec3, tt: number, opt: FrameOptions = {}): Vec3 {
-  if (opt.j2000) return v;
+  if (opt.j2000) return opt.icrs ? v : mtxv(precessionMatrix(J2000), v);
   let r = v;
   if (!opt.noNutation) r = mtxv(nutationMatrix(tt), r);
   return mtxv(precessionMatrix(tt), r);

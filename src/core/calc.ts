@@ -303,7 +303,7 @@ function bodyIcrs(tt: number, ipl: number, flags: number): Vec3 {
 /** Ecliptic (or equatorial) output frame vector for a body, before sidereal. */
 function bodyFrameVector(tt: number, ipl: number, flags: number): Vec3 {
   const icrs = bodyIcrs(tt, ipl, flags);
-  const opt = { j2000: (flags & F.J2000) !== 0, noNutation: (flags & F.NONUT) !== 0 };
+  const opt = { j2000: (flags & F.J2000) !== 0, noNutation: (flags & F.NONUT) !== 0, icrs: (flags & F.ICRS) !== 0 };
   const eq = icrsToEquatorOfDate(icrs, tt, opt);
   if (flags & F.EQUATORIAL) return eq;
   return equToEcl(eq, frameObliquity(tt, opt));

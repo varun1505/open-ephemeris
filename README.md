@@ -60,6 +60,9 @@ Other modules (worst case vs sweph):
 |---|---|
 | Houses (`houses_armc`) | 1e-10° closed-form systems, 1e-7° Placidus/Gauquelin |
 | Houses by date | 0.006″ (1900–2030) |
+| `rise_trans` | Sun, Moon, stars under 1 s; planets 5 s |
+| `azalt`, refraction | under 0.02″ |
+| Fixed stars | 0.003″ with your own `sefstars.txt`; 0.07″ with the built-in catalogue (1,677 stars) |
 | Solar / lunar eclipses | contact times within 10 s, magnitudes within 0.002 |
 | Occultations | within 20 s (grazing events up to 77 s) |
 | `pheno` | magnitude within 0.002 mag, phase angle within 0.015° |

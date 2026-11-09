@@ -141,7 +141,7 @@ Worst-case differences from `sweph` (with its full `.se1` files), 1900–2100:
 | True node | under 25″ |
 | Osculating apogee | under 800″ (very sensitive to the Moon model) |
 | All 47 ayanamsas | under 0.01″ (precession-based); under 0.1″ (star-based, AD 1000–3000) |
-| Delta T | within 0.1 s, 5000 BC – AD 2024 |
+| Delta T | within 0.3 s, 5000 BC – AD 2024 (0.05 s for 720 BC – AD 1620). `set_tid_acc` works as in sweph |
 | Sidereal time | within 0.01 s, 1850–2049 |
 | Calendar, dates, UTC, leap seconds | exact |
 

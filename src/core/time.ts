@@ -92,12 +92,21 @@ const PAST_OFFSET = smhSpline(SPLINE_START) - smhParabola(SPLINE_START);
 
 /**
  * Tidal correction before 1955. Historical Delta T depends on the Moon's
- * tidal acceleration assumed by the ephemeris. The standard adjustment is
- * -0.91072 * (ndot - ndot0) * ((y - 1955) / 100)^2 seconds; this coefficient
- * corresponds to the ndot of the DE43x ephemerides.
+ * tidal acceleration (ndot) assumed by the lunar ephemeris. The standard
+ * adjustment (Explanatory Supplement, 3rd ed., sec. 3.6; Morrison & Stephenson
+ * 2004) is -0.91072 * (ndot - ndot0) * ((y - 1955) / 100)^2 seconds, where
+ * ndot0 = -25.85 is the value the Stephenson-Morrison-Hohenkerk 2016 model
+ * assumes. The default ndot is -25.936, the value of the DE431-based files
+ * sweph uses; set_tid_acc changes it.
  */
-const TIDAL_COEF = 7.83e-6;
-const tidal = (y: number) => (y < 1955 ? TIDAL_COEF * (y - 1955) * (y - 1955) : 0);
+export const TIDAL_DEFAULT = -25.936;
+const SMH_NDOT = -25.85;
+const tidal = (y: number) => {
+  if (y >= 1955) return 0;
+  const ndot = state.tidAcc === SE_TIDAL_AUTOMATIC ? TIDAL_DEFAULT : state.tidAcc;
+  const t = (y - 1955) / 100;
+  return -0.91072 * (ndot - SMH_NDOT) * t * t;
+};
 
 // After the observations: blend from the last observed value into the parabola
 // with a linear correction. Any future Delta T is a prediction.
@@ -115,6 +124,8 @@ function hermite(y: number, y0: number, v0: number, s0: number, y1: number, v1: 
 }
 
 /** Delta T = TT - UT in seconds for a decimal year. */
+const SE_TIDAL_AUTOMATIC = 999999;
+
 export function deltaTSecondsForYear(y: number): number {
   if (y < SPLINE_START) return smhParabola(y) + PAST_OFFSET + tidal(y);
   if (y < BLEND_START) return smhSpline(y) + tidal(y);

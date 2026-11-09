@@ -2,7 +2,7 @@
 
 import { state } from '../state.ts';
 import { isValidMode } from '../core/ayanamsa.ts';
-import { deltat } from '../core/time.ts';
+import { TIDAL_DEFAULT, deltat } from '../core/time.ts';
 import { getEngine } from '../engine/index.ts';
 
 /** API level this library mirrors, plus our own version. */
@@ -14,12 +14,16 @@ const SE_SIDBIT_USER_UT = 1024;
 const SE_DELTAT_AUTOMATIC = -1e-10;
 
 /**
- * Clear the ephemeris path. Kept for sweph compatibility.
+ * Reset the library, as sweph does when it closes its files.
  *
- * open-ephemeris holds no open files. Other settings (sidereal mode, topocentric position) are kept.
+ * Clears the ephemeris path, the sidereal mode (back to Fagan/Bradley), the topocentric
+ * position and the tidal acceleration. A user-defined Delta T is kept, as in sweph.
  */
 export function close(): void {
   state.ephePath = '';
+  state.sid = { mode: 0, bits: 0, t0: 0, ayanT0: 0 };
+  state.topo = null;
+  state.tidAcc = TIDAL_DEFAULT;
 }
 
 /**
@@ -87,17 +91,17 @@ export function set_delta_t_userdef(t_acc: number): void {
 /**
  * Store the lunar tidal acceleration. Read it back with `get_tid_acc`.
  *
- * open-ephemeris: the value is stored but does not change Delta T. The built-in model always assumes -25.8.
+ * It changes Delta T before 1955, as in sweph. `constants.SE_TIDAL_AUTOMATIC` restores the default (-25.936).
  * @param t_acc Tidal acceleration in arcsec/century^2, e.g. `constants.SE_TIDAL_DE431`.
  */
 export function set_tid_acc(t_acc: number): void {
-  state.tidAcc = t_acc;
+  state.tidAcc = t_acc === 999999 ? TIDAL_DEFAULT : t_acc;
 }
 
 /**
  * The lunar tidal acceleration last set with `set_tid_acc`.
  *
- * @returns Arcsec/century^2. Default -25.8.
+ * @returns Arcsec/century^2. Default -25.936, as sweph reports with its ephemeris files.
  */
 export function get_tid_acc(): number {
   return state.tidAcc;

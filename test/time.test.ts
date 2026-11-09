@@ -35,7 +35,7 @@ describe('Delta T', () => {
   // present, then an extrapolation. Observed era agrees to well under a second;
   // the far past and future are models in both libraries.
   const bands: [number, number, number][] = [
-    [1973, 2024, 0.3], [1620, 1973, 0.3], [-720, 1620, 0.05], [-5000, -720, 0.2],
+    [1973, 2024, 0.3], [1620, 1973, 0.3], [-720, 1620, 0.05], [-5000, -720, 0.3], // exact published tidal formula; Delta T is ~150000 s here
     [2024, 2100, 2.5], [2100, 3000, 60],
   ];
   for (const [y0, y1, tolSec] of bands) {

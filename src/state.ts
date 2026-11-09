@@ -12,7 +12,8 @@ export const state = {
   sid: { mode: 0, bits: 0, t0: 0, ayanT0: 0 } as SiderealSettings,
   topo: null as null | { lon: number; lat: number; alt: number },
   deltaTUserDef: null as null | number,
-  tidAcc: -25.8,
+  /** Lunar tidal acceleration, arcsec/century^2. Default matches sweph with its ephemeris files. */
+  tidAcc: -25.936,
   lapseRate: 0.0065,
   interpolateNut: false,
   ephePath: '',
@@ -23,7 +24,7 @@ export function resetState(): void {
   state.sid = { mode: 0, bits: 0, t0: 0, ayanT0: 0 };
   state.topo = null;
   state.deltaTUserDef = null;
-  state.tidAcc = -25.8;
+  state.tidAcc = -25.936;
   state.lapseRate = 0.0065;
   state.interpolateNut = false;
 }

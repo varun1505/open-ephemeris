@@ -383,7 +383,14 @@ export function calcTT(tt: number, ipl: number, iflag: number): CalcResult {
   return { flag: flags, error: '', data: out };
 }
 
+/** Bodies computed without an observer: lunar nodes and apogees ignore SEFLG_TOPOCTR. */
+const NO_OBSERVER = new Set([10, 11, 12, 13, 21, 22]);
+
 export function calcSafe(tt: number, ipl: number, iflag: number): CalcResult {
+  // As in sweph, a topocentric request needs set_topo first.
+  if ((iflag & F.TOPOCTR) && !state.topo && !NO_OBSERVER.has(ipl)) {
+    return { flag: -1, error: 'geographic position has not been set', data: [...ZERO6] };
+  }
   try {
     return calcTT(tt, ipl, iflag);
   } catch (e) {

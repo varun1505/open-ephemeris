@@ -237,24 +237,24 @@ function splitDay(jd: number, gregflag: number, extraSecond = 0): DateTime {
 export function jdetToUtc(et: number, gregflag: number): DateTime {
   const ut = ttToUt(et);
   if (ut < JD_1972 || gregflag !== SE_GREG_CAL) return splitDay(ut, gregflag);
-  // Find the UTC date whose TAI-UTC applies.
-  let utc = et - (TAI_UTC_1972 + TT_TAI) / 86400;
-  for (let i = 0; i < 3; i++) {
-    const r = revjul(utc, gregflag);
-    const dat = taiMinusUtc(r.year * 10000 + r.month * 100 + r.day);
-    utc = et - (dat + TT_TAI) / 86400;
+  // A UTC day D starts at TAI = D + (TAI-UTC on D). Find the day that contains
+  // this instant, then count seconds from its start. On a day that ends with a
+  // leap second the count runs to 86401, and the last second reads 23:59:60.
+  const tai = et - TT_TAI / 86400;
+  const datOf = (dayStart: number) => {
+    const r = revjul(dayStart, gregflag);
+    return taiMinusUtc(r.year * 10000 + r.month * 100 + r.day);
+  };
+  let day = Math.floor(tai - 0.5) + 0.5;
+  if (tai < day + datOf(day) / 86400) day -= 1;
+  const secs = (tai - day) * 86400 - datOf(day);
+  // 1e-4 s absorbs the rounding of a Julian day stored as a double.
+  const leapDay = datOf(day + 1) > datOf(day);
+  if (leapDay && secs >= 86400 - 1e-4) {
+    const r = revjul(day, gregflag);
+    return { year: r.year, month: r.month, day: r.day, hour: 23, minute: 59, second: 60 + Math.max(0, secs - 86400) };
   }
-  // Inside an inserted leap second the UTC clock reads 23:59:60.
-  const r = revjul(utc, gregflag);
-  const next = revjul(Math.floor(utc - 0.5) + 1.5, gregflag);
-  const dat = taiMinusUtc(r.year * 10000 + r.month * 100 + r.day);
-  const datNext = taiMinusUtc(next.year * 10000 + next.month * 100 + next.day);
-  if (datNext > dat) {
-    const dayEnd = Math.floor(utc - 0.5) + 1.5;
-    const over = (utc - dayEnd) * 86400 + (datNext - dat);
-    if (over >= 0 && over < 1) return splitDay(dayEnd - 1 / 86400, gregflag, over + 1);
-  }
-  return splitDay(utc, gregflag);
+  return splitDay(day + secs / 86400, gregflag);
 }
 
 export function jdut1ToUtc(ut: number, gregflag: number): DateTime {

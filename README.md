@@ -54,12 +54,28 @@ Worst-case differences from `sweph` (with its full `.se1` files), 1900–2100:
 
 For astrology, 20″ is a few seconds of time at the ascendant. It is far below anything a chart shows. If you need Swiss-Ephemeris-level precision, plug in a more precise engine (see below).
 
+Other modules (worst case vs sweph):
+
+| Module | Difference |
+|---|---|
+| Houses (`houses_armc`) | 1e-10° closed-form systems, 1e-7° Placidus/Gauquelin |
+| Houses by date | 0.006″ (1900–2030) |
+| Solar / lunar eclipses | contact times within 10 s, magnitudes within 0.002 |
+| Occultations | within 20 s (grazing events up to 77 s) |
+| `pheno` | magnitude within 0.002 mag, phase angle within 0.015° |
+| `solcross` / `mooncross` | 43 s / 6 s |
+| Heliacal events | 270 of 300 tested events on the same day or within 1 day |
+
 ### Known differences
 
 - **Asteroids, Chiron, Pholus, and bodies 15–20 and 10000+** need asteroid data. The default engine has none, so these return `flag: -1` with an error message, as `sweph` does when an asteroid file is missing.
 - **Interpolated apogee/perigee (21, 22)** use fitted series. For 1800–2150 they are within 80″ (apogee) and 400″ (perigee) of sweph. Outside 1800–2400 they get worse. **Planetary moons (9000+)** are not supported. Fictitious bodies 40–54 (Uranian planets etc.) are supported, within 20″ of sweph for 1800–2200.
 - **Sidereal time outside 1850–2050**: `sweph` switches to its own long-term model. open-sweph uses the IAU 2006 model at all dates. They differ by 0.13 s in 2050–2100 and by more in antiquity, which moves house cusps for ancient dates.
 - `SE_SIDBIT_SSY_PLANE` is not supported yet. `SE_SIDBIT_ECL_DATE` and `SE_SIDBIT_NO_PREC_OFFSET` are treated like the default; they change results by under 0.2″.
+- **House system 'J' (Savard-A)** is not implemented. It returns `flag: -1` and Porphyry cusps.
+- **`heliacal_pheno_ut`** does not fill the Yallop crescent slots or `minTAV`. `SE_HELFLAG_AV` falls back to the default method.
+- **`nod_aps` with `SEFLG_J2000`**: latitudes differ by up to about 100″.
+- **Osculating elements and `helio_cross`** inherit the engine's velocity error. For example, `helio_cross` for Neptune is off by up to 17 hours.
 - `version()` returns `"2.10.03-open-sweph.<version>"`.
 
 ## Swapping the engine

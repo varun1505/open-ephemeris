@@ -32,6 +32,13 @@ const ZERO: StateVector = { pos: [0, 0, 0], vel: [0, 0, 0] };
 
 // Astronomy Engine's EQJ frame is the J2000 mean equator. The 0.02" frame bias
 // to the ICRS is below this engine's accuracy, so it is ignored.
+/**
+ * Create the default engine, backed by Astronomy Engine.
+ *
+ * It is already active. Call this only to switch back after `setEngine`.
+ * Sun, Moon and Mercury to Pluto. No asteroids. Valid for about 3,000 years either side of AD 2000.
+ * @example setEngine(createAstronomyEngine());
+ */
 export function createAstronomyEngine(): EphemerisEngine {
   const time = (tt: number) => AE.AstroTime.FromTerrestrialTime(tt - J2000);
   return {

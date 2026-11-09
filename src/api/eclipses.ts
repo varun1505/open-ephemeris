@@ -1,53 +1,318 @@
-/** eclipses: placeholder until implemented. */
+/**
+ * Solar and lunar eclipses, and occultations by the Moon (the swe_sol_eclipse_*,
+ * swe_lun_eclipse_* and swe_lun_occult_* family).
+ *
+ * The geometry follows Meeus ("Astronomical Algorithms", ch. 54-55) and the
+ * Besselian-element method of the Explanatory Supplement. Return shapes and
+ * flag values follow sweph.
+ */
 
-import { notImplemented } from './not-implemented.ts';
+import { utToTt, ttToUt } from '../core/time.ts';
+import {
+  PLANET_RADIUS, SUN_TARGET, axisHit, shadow, surfaceLonLat, EARTH_A, type Target,
+} from '../core/eclipse-geom.ts';
+import { ECL, globalEclipse, type GlobalEclipse } from '../core/eclipse-global.ts';
+import {
+  instantType, localAttributes, localEclipse, sunRiseSetBetween, sunUp, targetRiseSetBetween, type LocalEclipse,
+} from '../core/eclipse-local.ts';
+import { nextConjunction } from '../core/eclipse-search.ts';
+import { scale } from '../core/math.ts';
+import { calcSafe, F } from '../core/calc.ts';
+import { solarSaros } from '../core/eclipse-saros.ts';
+import {
+  lunarHow, lunarLocal, lunarSearch,
+} from '../core/eclipse-lunar.ts';
+import { starTarget } from '../core/eclipse-star.ts';
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function sol_eclipse_how(..._args: any[]): any {
-  return notImplemented('sol_eclipse_how');
+type Geopos = [longitude: number, latitude: number, elevation: number];
+
+const ERR = -1;
+const fmtJd = (t: number) => t.toFixed(6);
+
+// --- argument checks, with sweph's TypeError messages ---------------------------------
+
+const JD_UT = 'julian day in universal time', EPH = 'ephemeris flag', ECL_TYPE = 'eclipse type';
+const BACK = 'backwards search', IPL = 'target object ID';
+
+function argc(args: IArguments, names: string[]): void {
+  if (args.length < names.length) throw new TypeError(`Expecting ${names.length} arguments: ${names.join(', ')}`);
+}
+function num(v: unknown, pos: number, what: string): void {
+  if (typeof v !== 'number') throw new TypeError(`Argument ${pos} should be a number - ${what}`);
+}
+function bool(v: unknown, pos: number): void {
+  if (typeof v !== 'boolean') throw new TypeError(`Argument ${pos} should be a boolean - ${BACK}`);
+}
+function geo(v: unknown, pos: number): void {
+  if (!Array.isArray(v) || v.length < 3 || !v.slice(0, 3).every((x) => typeof x === 'number')) {
+    throw new TypeError(`Argument ${pos} should be an array of 3 numbers - geographic coordinates [longitude, latitude, elevation]`);
+  }
+}
+function star(v: unknown, pos: number): void {
+  if (v !== null && typeof v !== 'string') throw new TypeError(`Argument ${pos} should be a string or NULL - target star name`);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function sol_eclipse_when_glob(..._args: any[]): any {
-  return notImplemented('sol_eclipse_when_glob');
+// --- type filters ------------------------------------------------------------------
+
+/**
+ * sweph's ifltype filter for solar eclipses and occultations, worked out by
+ * probing: 0 means any. A lone type bit (TOTAL, ANNULAR, PARTIAL or HYBRID)
+ * accepts both central and non-central eclipses of that type. Otherwise an
+ * eclipse must share a type bit and a centrality bit with the filter, so a
+ * filter with several type bits and no centrality bit matches nothing.
+ */
+function solarFilter(ifltype: number): { accept: (type: number) => boolean; error?: string } {
+  let f = ifltype === 0 ? 63 : ifltype & 63;
+  if (f === (ECL.PARTIAL | ECL.CENTRAL)) return { accept: () => false, error: 'central partial eclipses do not exist' };
+  if (f === (ECL.ANNULAR_TOTAL | ECL.NONCENTRAL)) {
+    return { accept: () => false, error: 'non-central hybrid (annular-total) eclipses do not exist' };
+  }
+  if (f === ECL.TOTAL || f === ECL.ANNULAR || f === ECL.PARTIAL || f === ECL.ANNULAR_TOTAL) f |= 3;
+  return { accept: (t) => (t & f & ~3) !== 0 && (t & f & 3) !== 0 };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function sol_eclipse_when_loc(..._args: any[]): any {
-  return notImplemented('sol_eclipse_when_loc');
+/** Whether any eclipse type can pass the filter at all. */
+function filterCanMatch(accept: (t: number) => boolean): boolean {
+  const kinds = [5, 6, 9, 10, 18, 33];
+  return kinds.some(accept);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function sol_eclipse_where(..._args: any[]): any {
-  return notImplemented('sol_eclipse_where');
+const NOT_FOUND = 'open-sweph: no eclipse of the requested type exists';
+
+// --- targets -----------------------------------------------------------------------
+
+function occultTarget(ipl: number, starname: string | null): Target | string {
+  if (starname && starname.length > 0) return starTarget(starname);
+  if (ipl === 1) return 'occultation of the Moon by itself is not possible';
+  // sweph never returns for the Earth; refuse it.
+  if (ipl === 14) return 'occultation of the Earth by the Moon is not possible';
+  if (ipl >= 40 && ipl < 10000 && !(ipl in PLANET_RADIUS)) {
+    return `error no elements for fictitious body no ${String(ipl - 40).padStart(7)}`;
+  }
+  // Anything swe_calc can compute (planets, nodes, apogees) can be occulted.
+  const probe = calcSafe(2451545, ipl, F.SWIEPH);
+  if (probe.flag < 0) return probe.error;
+  return { ipl, star: null, radius: PLANET_RADIUS[ipl] ?? 0 };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lun_eclipse_how(..._args: any[]): any {
-  return notImplemented('lun_eclipse_how');
+// --- global search -------------------------------------------------------------------
+
+/** Lunations to try before giving up (about 600 years). */
+const MAX_LUNATIONS = 7500;
+const START_GAP = 1e-4;
+
+function searchGlobal(
+  startUt: number, tgt: Target, backwards: boolean, accept: (g: GlobalEclipse) => boolean, full = true,
+): GlobalEclipse | null {
+  const dir = backwards ? -1 : 1;
+  let tt = utToTt(startUt) - dir * 2;
+  for (let i = 0; i < MAX_LUNATIONS; i++) {
+    const tc = nextConjunction(tt, tgt, dir);
+    if (!Number.isFinite(tc)) return null;
+    tt = tc + dir * 0.5;
+    const g = globalEclipse(tc, tgt, full);
+    if (!g) continue;
+    // sweph skips an eclipse whose maximum is within 0.0001 day of the start.
+    const after = backwards ? g.times[0]! < startUt - START_GAP : g.times[0]! > startUt + START_GAP;
+    if (after && accept(g)) return g;
+  }
+  return null;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lun_eclipse_when(..._args: any[]): any {
-  return notImplemented('lun_eclipse_when');
+// --- solar eclipses ------------------------------------------------------------------
+
+export interface EclipseWhenGlob { flag: number; error: string; data: number[] }
+
+export function sol_eclipse_when_glob(tjd_start: number, ifl: number, ifltype: number, backwards: boolean): EclipseWhenGlob {
+  argc(arguments, ['tjd_start', 'ifl', 'ifltype', 'backward']);
+  num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); num(ifltype, 3, ECL_TYPE); bool(backwards, 4);
+  return whenGlob(tjd_start, SUN_TARGET, ifltype, backwards);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lun_eclipse_when_loc(..._args: any[]): any {
-  return notImplemented('lun_eclipse_when_loc');
+function whenGlob(tjd_start: number, tgt: Target, ifltype: number, backwards: boolean): EclipseWhenGlob {
+  const zero = new Array(10).fill(0);
+  const { accept, error } = solarFilter(ifltype);
+  if (error) return { flag: ERR, error, data: zero };
+  if (!filterCanMatch(accept)) return { flag: ERR, error: NOT_FOUND, data: zero };
+  const g = searchGlobal(tjd_start, tgt, backwards, (e) => accept(e.type));
+  if (!g) return { flag: ERR, error: NOT_FOUND, data: zero };
+  return { flag: g.type, error: '', data: g.times };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lun_occult_when_glob(..._args: any[]): any {
-  return notImplemented('lun_occult_when_glob');
+export interface EclipseWhere { flag: number; error: string; data: number[]; attributes: number[] }
+
+/** Central line point (or the point nearest the axis) and its attributes. */
+function whereCore(tjd_ut: number, tgt: Target): { type: number; lon: number; lat: number } {
+  const tt = utToTt(tjd_ut);
+  const sh = shadow(tt, tgt);
+  const hit = axisHit(sh);
+  const Q = hit ? hit.Q : scale(sh.P, EARTH_A / sh.rho);
+  const [lon, lat] = surfaceLonLat(tt, Q);
+  return { type: instantType(tt, tgt), lon, lat };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lun_occult_when_loc(..._args: any[]): any {
-  return notImplemented('lun_occult_when_loc');
+export function sol_eclipse_where(tjd_ut: number, ifl: number): EclipseWhere {
+  argc(arguments, ['tjd_ut', 'ifl']);
+  num(tjd_ut, 1, JD_UT); num(ifl, 2, EPH);
+  const w = whereCore(tjd_ut, SUN_TARGET);
+  const data = new Array(10).fill(0);
+  data[0] = w.lon; data[1] = w.lat;
+  const attributes = solarAttributes(tjd_ut, [w.lon, w.lat, 0], SUN_TARGET);
+  if (!w.type) return { flag: 0, error: `no solar eclipse at tjd = ${fmtJd(tjd_ut)}`, data, attributes };
+  return { flag: w.type, error: '', data, attributes };
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export function lun_occult_where(..._args: any[]): any {
-  return notImplemented('lun_occult_where');
+/** Attributes as sweph returns them: 11 for the Sun (with saros), 8 for occultations. */
+function solarAttributes(tjd_ut: number, geo: readonly number[], tgt: Target): number[] {
+  const a = localAttributes(utToTt(tjd_ut), geo, tgt).attr;
+  if (tgt !== SUN_TARGET) return a.slice(0, 8);
+  a.push(...solarSaros(tjd_ut));
+  return a;
+}
+
+export interface EclipseHow { flag: number; error: string; data: number[] }
+
+export function sol_eclipse_how(tjd_ut: number, ifl: number, geopos: Geopos): EclipseHow {
+  argc(arguments, ['tjd_ut', 'ifl', 'geopos']);
+  num(tjd_ut, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3);
+  return howCore(tjd_ut, geopos, SUN_TARGET);
+}
+
+function howCore(tjd_ut: number, geopos: readonly number[], tgt: Target): EclipseHow {
+  const tt = utToTt(tjd_ut);
+  const la = localAttributes(tt, geopos, tgt);
+  const isSun = tgt === SUN_TARGET;
+  if (!la.type || !la.visible) {
+    const data = [0, 0, 0, 0, la.attr[4]!, la.attr[5]!, la.attr[6]!, la.attr[7]!, 0];
+    if (isSun) data.push(0, 0);
+    return { flag: 0, error: '', data };
+  }
+  const data = la.attr;
+  if (isSun) data.push(...solarSaros(tjd_ut));
+  return { flag: ECL.VISIBLE | la.type | (instantType(tt, tgt) & 3), error: '', data };
+}
+
+export interface EclipseWhenLoc { flag: number; error: string; data: number[]; attributes: number[] }
+
+/** Local search shared by sol_eclipse_when_loc and lun_occult_when_loc. */
+function whenLoc(tjd_start: number, geopos: readonly number[], tgt: Target, backwards: boolean): EclipseWhenLoc | null {
+  const dir = backwards ? -1 : 1;
+  // The local maximum can come hours after the global one, so start early
+  // and test the local time below.
+  let startUt = tjd_start - dir * 0.5;
+  for (let i = 0; i < MAX_LUNATIONS; i++) {
+    const g = searchGlobal(startUt, tgt, backwards, () => true, false);
+    if (!g) return null;
+    startUt = g.times[0]! + dir * 1e-3;
+    const loc = localEclipse(g.ttMax, geopos, tgt);
+    if (!loc) continue;
+    const r = localResult(loc, geopos, tgt);
+    if (!r) continue;
+    const t0 = r.data[0]!;
+    if (backwards ? t0 >= tjd_start - START_GAP : t0 <= tjd_start + START_GAP) continue;
+    return r;
+  }
+  return null;
+}
+
+function localResult(loc: LocalEclipse, geo: readonly number[], tgt: Target): EclipseWhenLoc | null {
+  const vis = (t: number) => Number.isFinite(t) && localAttributes(t, geo, tgt).visible;
+  const contacts = [loc.c1, loc.c2, loc.c3, loc.c4];
+  const begin = loc.c1, end = loc.c4;
+  // For occultations sweph reports the rising and setting of the occulted body.
+  const isSun = tgt === SUN_TARGET;
+  const rise = isSun ? sunRiseSetBetween(begin, end, geo, true) : targetRiseSetBetween(begin, end, geo, tgt, true);
+  const set = isSun ? sunRiseSetBetween(begin, end, geo, false) : targetRiseSetBetween(begin, end, geo, tgt, false);
+  let flag = loc.type;
+  if (vis(loc.tMax)) flag |= ECL.MAX_VISIBLE;
+  const bits = [ECL.C1, ECL.C2, ECL.C3, ECL.C4];
+  contacts.forEach((c, i) => { if (vis(c)) flag |= bits[i]!; });
+  const anyVisible = (flag & (ECL.MAX_VISIBLE | ECL.C1 | ECL.C2 | ECL.C3 | ECL.C4)) !== 0
+    || Number.isFinite(rise) || Number.isFinite(set);
+  if (!anyVisible) return null;
+  flag |= ECL.VISIBLE;
+  if (!isSun) {
+    // Occultation in daylight: the Sun is up at first or last contact.
+    if (sunUp(loc.c1, geo)) flag |= ECL.PENUMBBEG;
+    if (sunUp(loc.c4, geo)) flag |= ECL.PENUMBEND;
+  }
+  // When the maximum is below the horizon sweph reports sunrise or sunset
+  // instead. It does not do this for occultations.
+  let tMax = loc.tMax;
+  if (isSun && !(flag & ECL.MAX_VISIBLE)) {
+    if (Number.isFinite(rise) && rise > tMax) tMax = rise;
+    else if (Number.isFinite(set) && set < tMax) tMax = set;
+  }
+  // sweph flags the eclipse non-central when the shadow axis misses the Earth at that moment.
+  if (instantType(tMax, tgt) & ECL.NONCENTRAL) flag |= ECL.NONCENTRAL;
+  const ut = (t: number) => (Number.isFinite(t) ? ttToUt(t) : 0);
+  const data = [ut(tMax), ut(loc.c1), ut(loc.c2), ut(loc.c3), ut(loc.c4), ut(rise), ut(set)];
+  const attributes = solarAttributes(ttToUt(tMax), geo, tgt);
+  return { flag, error: '', data, attributes };
+}
+
+export function sol_eclipse_when_loc(tjd_start: number, ifl: number, geopos: Geopos, backwards: boolean): EclipseWhenLoc {
+  argc(arguments, ['tjd_start', 'ifl', 'geopos', 'backward']);
+  num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3); bool(backwards, 4);
+  const r = whenLoc(tjd_start, geopos, SUN_TARGET, backwards);
+  if (!r) return { flag: ERR, error: NOT_FOUND, data: new Array(7).fill(0), attributes: new Array(11).fill(0) };
+  return r;
+}
+
+// --- occultations ------------------------------------------------------------------
+
+export function lun_occult_when_glob(
+  tjd_start: number, ipl: number, starname: string | null, ifl: number, ifltype: number, backwards: boolean,
+): EclipseWhenGlob {
+  argc(arguments, ['tjd_start', 'ipl', 'starname', 'ifl', 'ifltype', 'backward']);
+  num(tjd_start, 1, JD_UT); num(ipl, 2, IPL); star(starname, 3); num(ifl, 4, EPH); num(ifltype, 5, ECL_TYPE); bool(backwards, 6);
+  const tgt = occultTarget(ipl, starname);
+  if (typeof tgt === 'string') return { flag: ERR, error: tgt, data: new Array(10).fill(0) };
+  return whenGlob(tjd_start, tgt, ifltype, backwards);
+}
+
+export function lun_occult_when_loc(
+  tjd_start: number, ipl: number, starname: string | null, ifl: number, geopos: Geopos, backwards: boolean,
+): EclipseWhenLoc {
+  argc(arguments, ['tjd_start', 'ipl', 'starname', 'ifl', 'geopos', 'backward']);
+  num(tjd_start, 1, JD_UT); num(ipl, 2, IPL); star(starname, 3); num(ifl, 4, EPH); geo(geopos, 5); bool(backwards, 6);
+  const tgt = occultTarget(ipl, starname);
+  if (typeof tgt === 'string') return { flag: ERR, error: tgt, data: new Array(7).fill(0), attributes: new Array(8).fill(0) };
+  const r = whenLoc(tjd_start, geopos, tgt, backwards);
+  if (!r) return { flag: ERR, error: NOT_FOUND, data: new Array(7).fill(0), attributes: new Array(8).fill(0) };
+  return r;
+}
+
+export function lun_occult_where(tjd_ut: number, ipl: number, starname: string | null, ifl: number): EclipseWhere {
+  argc(arguments, ['tjd_ut', 'ipl', 'starname', 'ifl']);
+  num(tjd_ut, 1, JD_UT); num(ipl, 2, IPL); star(starname, 3); num(ifl, 4, EPH);
+  const tgt = occultTarget(ipl, starname);
+  if (typeof tgt === 'string') return { flag: ERR, error: tgt, data: new Array(10).fill(0), attributes: new Array(8).fill(0) };
+  const w = whereCore(tjd_ut, tgt);
+  const data = new Array(10).fill(0);
+  data[0] = w.lon; data[1] = w.lat;
+  const attributes = solarAttributes(tjd_ut, [w.lon, w.lat, 0], tgt);
+  // sweph reuses the solar message here.
+  if (!w.type) return { flag: 0, error: `no solar eclipse at tjd = ${fmtJd(tjd_ut)}`, data, attributes };
+  return { flag: w.type, error: '', data, attributes };
+}
+
+// --- lunar eclipses ------------------------------------------------------------------
+
+export function lun_eclipse_when(tjd_start: number, ifl: number, ifltype: number, backwards: boolean) {
+  argc(arguments, ['tjd_start', 'ifl', 'ifltype', 'backward']);
+  num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); num(ifltype, 3, ECL_TYPE); bool(backwards, 4);
+  return lunarSearch(tjd_start, ifltype, backwards);
+}
+
+export function lun_eclipse_how(tjd_ut: number, ifl: number, geopos: Geopos) {
+  argc(arguments, ['tjd_ut', 'ifl', 'geopos']);
+  num(tjd_ut, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3);
+  return lunarHow(tjd_ut, geopos);
+}
+
+export function lun_eclipse_when_loc(tjd_start: number, ifl: number, geopos: Geopos, backwards: boolean) {
+  argc(arguments, ['tjd_start', 'ifl', 'geopos', 'backward']);
+  num(tjd_start, 1, JD_UT); num(ifl, 2, EPH); geo(geopos, 3); bool(backwards, 4);
+  return lunarLocal(tjd_start, geopos, backwards);
 }

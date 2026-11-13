@@ -25,6 +25,9 @@ pub enum Value {
     Null,
     Bool(bool),
     Num(f64),
+    /// A number that is an integer by nature (a flag, a count). Languages
+    /// with a separate integer type show it as one. Encoded like `Num`.
+    Int(i64),
     Str(String),
     List(Vec<Value>),
     /// Fields in order. Keys are the JavaScript-style names of the API.
@@ -51,6 +54,7 @@ impl Value {
     pub fn as_f64(&self) -> Option<f64> {
         match self {
             Value::Num(x) => Some(*x),
+            Value::Int(x) => Some(*x as f64),
             _ => None,
         }
     }
@@ -74,7 +78,7 @@ impl From<f64> for Value {
     fn from(x: f64) -> Value { Value::Num(x) }
 }
 impl From<i32> for Value {
-    fn from(x: i32) -> Value { Value::Num(x as f64) }
+    fn from(x: i32) -> Value { Value::Int(x as i64) }
 }
 impl From<bool> for Value {
     fn from(x: bool) -> Value { Value::Bool(x) }
@@ -129,18 +133,20 @@ pub fn encode(v: &Value, out: &mut Vec<u8>) {
             out.push(3);
             out.extend_from_slice(&x.to_le_bytes());
         }
+        Value::Int(x) => {
+            out.push(3);
+            out.extend_from_slice(&(*x as f64).to_le_bytes());
+        }
         Value::Str(s) => {
             out.push(4);
             put_str(out, s);
         }
         Value::List(items) => {
-            if !items.is_empty() && items.iter().all(|i| matches!(i, Value::Num(_))) {
+            if !items.is_empty() && items.iter().all(|i| matches!(i, Value::Num(_) | Value::Int(_))) {
                 out.push(7);
                 out.extend_from_slice(&(items.len() as u32).to_le_bytes());
                 for i in items {
-                    if let Value::Num(x) = i {
-                        out.extend_from_slice(&x.to_le_bytes());
-                    }
+                    out.extend_from_slice(&i.as_f64().unwrap_or(f64::NAN).to_le_bytes());
                 }
             } else {
                 out.push(5);

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["maturin>=1.5,<2"]
+build-backend = "maturin"
+
+[project]
+name = "open-ephemeris"
+description = "Planet positions, houses, ayanamsas, eclipses and rise times. An MIT-licensed replacement for the Swiss Ephemeris API."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+keywords = ["ephemeris", "swiss ephemeris", "astrology", "jyotish", "astronomy", "ayanamsa"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+dynamic = ["version"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "open_ephemeris._core"
+features = ["pyo3/extension-module"]

@@ -18,6 +18,7 @@ impl Args<'_> {
     fn f(&self, i: usize) -> f64 {
         match self.get(i) {
             Value::Num(x) => *x,
+            Value::Int(x) => *x as f64,
             Value::Bool(b) => *b as i32 as f64,
             _ => f64::NAN,
         }
@@ -30,6 +31,7 @@ impl Args<'_> {
         match self.get(i) {
             Value::Bool(b) => *b,
             Value::Num(x) => *x != 0.0 && !x.is_nan(),
+            Value::Int(x) => *x != 0,
             Value::Str(s) => !s.is_empty(),
             Value::Null => false,
             _ => true,
@@ -66,8 +68,8 @@ impl Args<'_> {
         let mut out = [f64::NAN; N];
         if let Value::List(items) = self.get(i) {
             for (o, v) in out.iter_mut().zip(items) {
-                if let Value::Num(x) = v {
-                    *o = *x;
+                if let Some(x) = v.as_f64() {
+                    *o = x;
                 }
             }
         }

@@ -147,6 +147,10 @@ fn host_call(name: &str, args: &[Value]) -> Option<Value> {
             state::update(|s| s.topo = None);
             Some(Value::Null)
         }
+        "__get_topo" => Some(match state::topo() {
+            Some(t) => Value::map(vec![("lon", t.lon.into()), ("lat", t.lat.into()), ("alt", t.alt.into())]),
+            None => Value::Null,
+        }),
         "__set_default_engine" => {
             engine::set_engine(Rc::new(engine::AstronomyEngine::new()));
             Some(Value::Null)

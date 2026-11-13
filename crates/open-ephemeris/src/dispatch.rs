@@ -5,7 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::value::{to_int32, Value};
-use crate::{api_ayanamsa, api_calc, api_horizon, api_houses, api_settings, api_time, calc, time, util};
+use crate::{api_ayanamsa, api_calc, api_eclipses, api_horizon, api_houses, api_settings, api_time, calc, time, util};
 
 /// Positional arguments of a call.
 struct Args<'a>(&'a [Value]);
@@ -133,6 +133,27 @@ fn houses_ex(r: api_houses::HousesEx) -> Value {
         ("pointsSpeed", r.data.points_speed.into()),
     ]);
     Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", data)])
+}
+
+/// `{ flag, error, data }` from a result struct with those fields.
+macro_rules! fed {
+    ($r:expr) => {{
+        let r = $r;
+        Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", r.data.into())])
+    }};
+}
+
+/// `{ flag, error, data, attributes }` from a result struct with those fields.
+macro_rules! feda {
+    ($r:expr) => {{
+        let r = $r;
+        Value::map(vec![
+            ("flag", r.flag.into()),
+            ("error", r.error.into()),
+            ("data", r.data.into()),
+            ("attributes", r.attributes.into()),
+        ])
+    }};
 }
 
 /// Names of every function `call` knows.
@@ -296,6 +317,22 @@ pub fn call(name: &str, args: &[Value]) -> Result<Value> {
             flag_error_num(r.flag, r.error, r.data)
         }
 
+        // --- eclipses and occultations ---
+        "sol_eclipse_when_glob" => fed!(api_eclipses::sol_eclipse_when_glob(a.f(0), a.i(1), a.i(2), a.b(3))?),
+        "sol_eclipse_where" => feda!(api_eclipses::sol_eclipse_where(a.f(0), a.i(1))?),
+        "sol_eclipse_how" => fed!(api_eclipses::sol_eclipse_how(a.f(0), a.i(1), a.geo(2))?),
+        "sol_eclipse_when_loc" => feda!(api_eclipses::sol_eclipse_when_loc(a.f(0), a.i(1), a.geo(2), a.b(3))?),
+        "lun_occult_when_glob" => {
+            fed!(api_eclipses::lun_occult_when_glob(a.f(0), a.i(1), a.opt_s(2), a.i(3), a.i(4), a.b(5))?)
+        }
+        "lun_occult_when_loc" => {
+            feda!(api_eclipses::lun_occult_when_loc(a.f(0), a.i(1), a.opt_s(2), a.i(3), a.geo(4), a.b(5))?)
+        }
+        "lun_occult_where" => feda!(api_eclipses::lun_occult_where(a.f(0), a.i(1), a.opt_s(2), a.i(3))?),
+        "lun_eclipse_when" => fed!(api_eclipses::lun_eclipse_when(a.f(0), a.i(1), a.i(2), a.b(3))?),
+        "lun_eclipse_how" => fed!(api_eclipses::lun_eclipse_how(a.f(0), a.i(1), a.geo(2))?),
+        "lun_eclipse_when_loc" => feda!(api_eclipses::lun_eclipse_when_loc(a.f(0), a.i(1), a.geo(2), a.b(3))?),
+
         _ => return Err(Error::other(format!("open-ephemeris: unknown function {name}"))),
     })
 }
@@ -312,4 +349,6 @@ const NAMES: &[&str] = &[
     "azalt", "azalt_rev", "refrac", "refrac_extended", "rise_trans", "rise_trans_true_hor", "fixstar", "fixstar_ut",
     "fixstar_mag", "fixstar2", "fixstar2_ut", "fixstar2_mag",
     "houses_armc", "houses_armc_ex2", "houses", "houses_ex", "houses_ex2", "house_name", "house_pos", "gauquelin_sector",
+    "sol_eclipse_when_glob", "sol_eclipse_where", "sol_eclipse_how", "sol_eclipse_when_loc", "lun_occult_when_glob",
+    "lun_occult_when_loc", "lun_occult_where", "lun_eclipse_when", "lun_eclipse_how", "lun_eclipse_when_loc",
 ];

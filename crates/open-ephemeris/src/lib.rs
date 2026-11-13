@@ -8,6 +8,7 @@
 
 pub mod api_ayanamsa;
 pub mod api_calc;
+pub mod api_eclipses;
 pub mod api_horizon;
 pub mod api_houses;
 pub mod api_settings;
@@ -22,9 +23,12 @@ pub mod deltat_data;
 pub mod dispatch;
 pub mod eclipse_geom;
 pub mod eclipse_global;
+pub mod eclipse_local;
+pub mod eclipse_lunar;
 pub mod eclipse_saros;
 pub mod eclipse_saros_data;
 pub mod eclipse_search;
+pub mod eclipse_star;
 pub mod engine;
 pub mod erfa;
 pub mod erfa_data;

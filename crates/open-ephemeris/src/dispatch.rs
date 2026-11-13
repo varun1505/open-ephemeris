@@ -1,0 +1,231 @@
+//! Call any API function by name with dynamic values.
+//!
+//! This is the single entry point for bindings to other languages. Results
+//! use the field names of the JavaScript API (`flag`, `error`, `data`, ...).
+
+use crate::error::{Error, Result};
+use crate::value::{to_int32, Value};
+use crate::{api_ayanamsa, api_calc, api_settings, api_time, calc, time, util};
+
+/// Positional arguments of a call.
+struct Args<'a>(&'a [Value]);
+
+impl Args<'_> {
+    fn get(&self, i: usize) -> &Value {
+        self.0.get(i).unwrap_or(&Value::Null)
+    }
+    /// A number. A missing argument is NaN, as an `undefined` is in JavaScript arithmetic.
+    fn f(&self, i: usize) -> f64 {
+        match self.get(i) {
+            Value::Num(x) => *x,
+            Value::Bool(b) => *b as i32 as f64,
+            _ => f64::NAN,
+        }
+    }
+    /// An integer, converted like JavaScript's bit operators do.
+    fn i(&self, i: usize) -> i32 {
+        to_int32(self.f(i))
+    }
+    fn b(&self, i: usize) -> bool {
+        match self.get(i) {
+            Value::Bool(b) => *b,
+            Value::Num(x) => *x != 0.0 && !x.is_nan(),
+            Value::Str(s) => !s.is_empty(),
+            Value::Null => false,
+            _ => true,
+        }
+    }
+    fn s(&self, i: usize) -> &str {
+        match self.get(i) {
+            Value::Str(s) => s,
+            _ => "",
+        }
+    }
+    #[allow(dead_code)]
+    fn opt_s(&self, i: usize) -> Option<&str> {
+        match self.get(i) {
+            Value::Str(s) => Some(s),
+            _ => None,
+        }
+    }
+    /// The first character of a string argument, or `default` if there is none.
+    fn ch(&self, i: usize, default: char) -> char {
+        self.s(i).chars().next().unwrap_or(default)
+    }
+    /// A list of exactly N numbers. Missing items are NaN.
+    fn arr<const N: usize>(&self, i: usize) -> [f64; N] {
+        let mut out = [f64::NAN; N];
+        if let Value::List(items) = self.get(i) {
+            for (o, v) in out.iter_mut().zip(items) {
+                if let Value::Num(x) = v {
+                    *o = *x;
+                }
+            }
+        }
+        out
+    }
+}
+
+fn calc_result(r: calc::CalcResult) -> Value {
+    Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", r.data.into())])
+}
+
+fn date(d: time::CalendarDate) -> Value {
+    Value::map(vec![("year", d.year.into()), ("month", d.month.into()), ("day", d.day.into()), ("hour", d.hour.into())])
+}
+
+fn date_time(d: time::DateTime) -> Value {
+    Value::map(vec![
+        ("year", d.year.into()),
+        ("month", d.month.into()),
+        ("day", d.day.into()),
+        ("hour", d.hour.into()),
+        ("minute", d.minute.into()),
+        ("second", d.second.into()),
+    ])
+}
+
+fn time_result(r: api_time::TimeResult) -> Value {
+    Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", r.data.into())])
+}
+
+fn ayanamsa(r: api_ayanamsa::Ayanamsa) -> Value {
+    Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", r.data.into())])
+}
+
+/// Names of every function `call` knows.
+pub fn names() -> Vec<&'static str> {
+    NAMES.to_vec()
+}
+
+/// Call an API function by its sweph name.
+pub fn call(name: &str, args: &[Value]) -> Result<Value> {
+    let a = Args(args);
+    Ok(match name {
+        // --- positions ---
+        "calc" => calc_result(api_calc::calc(a.f(0), a.i(1), a.i(2))?),
+        "calc_ut" => calc_result(api_calc::calc_ut(a.f(0), a.i(1), a.i(2))?),
+        "calc_pctr" => calc_result(api_calc::calc_pctr(a.f(0), a.i(1), a.i(2), a.i(3))?),
+        "get_planet_name" => api_calc::get_planet_name(a.i(0)).into(),
+
+        // --- time ---
+        "julday" => api_time::julday(a.f(0), a.f(1), a.f(2), a.f(3), a.i(4)).into(),
+        "revjul" => date(api_time::revjul(a.f(0), a.i(1))),
+        "date_conversion" => {
+            let r = api_time::date_conversion(a.f(0), a.f(1), a.f(2), a.f(3), a.s(4));
+            Value::map(vec![("flag", r.flag.into()), ("data", r.data.into())])
+        }
+        "day_of_week" => api_time::day_of_week(a.f(0)).into(),
+        "deltat" => api_time::deltat(a.f(0)).into(),
+        "deltat_ex" => {
+            let r = api_time::deltat_ex(a.f(0), a.i(1));
+            Value::map(vec![("error", r.error.into()), ("data", r.data.into())])
+        }
+        "utc_to_jd" => {
+            let r = api_time::utc_to_jd(a.f(0), a.f(1), a.f(2), a.f(3), a.f(4), a.f(5), a.i(6));
+            Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", r.data.into())])
+        }
+        "jdet_to_utc" => date_time(api_time::jdet_to_utc(a.f(0), a.i(1))),
+        "jdut1_to_utc" => date_time(api_time::jdut1_to_utc(a.f(0), a.i(1))),
+        "utc_time_zone" => date_time(api_time::utc_time_zone(a.f(0), a.f(1), a.f(2), a.f(3), a.f(4), a.f(5), a.f(6))),
+        "sidtime" => api_time::sidtime(a.f(0)).into(),
+        "sidtime0" => api_time::sidtime0(a.f(0), a.f(1), a.f(2)).into(),
+        "time_equ" => time_result(api_time::time_equ(a.f(0))?),
+        "lmt_to_lat" => time_result(api_time::lmt_to_lat(a.f(0), a.f(1))?),
+        "lat_to_lmt" => time_result(api_time::lat_to_lmt(a.f(0), a.f(1))?),
+
+        // --- settings ---
+        "close" => {
+            api_settings::close();
+            Value::Null
+        }
+        "set_ephe_path" => {
+            api_settings::set_ephe_path(a.s(0));
+            Value::Null
+        }
+        "set_jpl_file" => {
+            api_settings::set_jpl_file(a.s(0));
+            Value::Null
+        }
+        "set_sid_mode" => {
+            api_settings::set_sid_mode(a.i(0), a.f(1), a.f(2));
+            Value::Null
+        }
+        "set_topo" => {
+            api_settings::set_topo(a.f(0), a.f(1), a.f(2));
+            Value::Null
+        }
+        "set_delta_t_userdef" => {
+            api_settings::set_delta_t_userdef(a.f(0));
+            Value::Null
+        }
+        "set_tid_acc" => {
+            api_settings::set_tid_acc(a.f(0));
+            Value::Null
+        }
+        "get_tid_acc" => api_settings::get_tid_acc().into(),
+        "set_lapse_rate" => {
+            api_settings::set_lapse_rate(a.f(0));
+            Value::Null
+        }
+        "set_interpolate_nut" => {
+            api_settings::set_interpolate_nut(a.b(0));
+            Value::Null
+        }
+        "version" => api_settings::version().into(),
+        "get_library_path" => api_settings::get_library_path().into(),
+        "get_current_file_data" => {
+            let r = api_settings::get_current_file_data(a.i(0));
+            Value::map(vec![("path", r.path.into()), ("start", r.start.into()), ("end", r.end.into()), ("denum", r.denum.into())])
+        }
+
+        // --- ayanamsa ---
+        "get_ayanamsa" => api_ayanamsa::get_ayanamsa(a.f(0))?.into(),
+        "get_ayanamsa_ut" => api_ayanamsa::get_ayanamsa_ut(a.f(0))?.into(),
+        "get_ayanamsa_ex" => ayanamsa(api_ayanamsa::get_ayanamsa_ex(a.f(0), a.i(1))?),
+        "get_ayanamsa_ex_ut" => ayanamsa(api_ayanamsa::get_ayanamsa_ex_ut(a.f(0), a.i(1))?),
+        "get_ayanamsa_name" => api_ayanamsa::get_ayanamsa_name(a.i(0))?.into(),
+
+        // --- utilities ---
+        "degnorm" => util::degnorm(a.f(0)).into(),
+        "radnorm" => util::radnorm(a.f(0)).into(),
+        "difdegn" => util::difdegn(a.f(0), a.f(1)).into(),
+        "difdeg2n" => util::difdeg2n(a.f(0), a.f(1)).into(),
+        "difrad2n" => util::difrad2n(a.f(0), a.f(1)).into(),
+        "deg_midp" => util::deg_midp(a.f(0), a.f(1)).into(),
+        "rad_midp" => util::rad_midp(a.f(0), a.f(1)).into(),
+        "d2l" => util::d2l(a.f(0)).into(),
+        "csnorm" => util::csnorm(a.i(0)).into(),
+        "difcsn" => util::difcsn(a.i(0), a.i(1)).into(),
+        "difcs2n" => util::difcs2n(a.i(0), a.i(1)).into(),
+        "csroundsec" => util::csroundsec(a.i(0)).into(),
+        "cs2degstr" => util::cs2degstr(a.i(0)).into(),
+        "cs2lonlatstr" => util::cs2lonlatstr(a.i(0), a.ch(1, ' '), a.ch(2, ' ')).into(),
+        "cs2timestr" => util::cs2timestr(a.i(0), a.ch(1, ' '), a.b(2)).into(),
+        "split_deg" => {
+            let r = util::split_deg(a.f(0), a.i(1));
+            Value::map(vec![
+                ("degree", r.degree.into()),
+                ("minute", r.minute.into()),
+                ("second", r.second.into()),
+                ("fraction", r.fraction.into()),
+                ("sign", r.sign.into()),
+            ])
+        }
+        "cotrans" => util::cotrans(a.arr::<3>(0), a.f(1)).into(),
+        "cotrans_sp" => util::cotrans_sp(a.arr::<6>(0), a.f(1)).into(),
+
+        _ => return Err(Error::other(format!("open-ephemeris: unknown function {name}"))),
+    })
+}
+
+const NAMES: &[&str] = &[
+    "calc", "calc_ut", "calc_pctr", "get_planet_name",
+    "julday", "revjul", "date_conversion", "day_of_week", "deltat", "deltat_ex", "utc_to_jd", "jdet_to_utc",
+    "jdut1_to_utc", "utc_time_zone", "sidtime", "sidtime0", "time_equ", "lmt_to_lat", "lat_to_lmt",
+    "close", "set_ephe_path", "set_jpl_file", "set_sid_mode", "set_topo", "set_delta_t_userdef", "set_tid_acc",
+    "get_tid_acc", "set_lapse_rate", "set_interpolate_nut", "version", "get_library_path", "get_current_file_data",
+    "get_ayanamsa", "get_ayanamsa_ut", "get_ayanamsa_ex", "get_ayanamsa_ex_ut", "get_ayanamsa_name",
+    "degnorm", "radnorm", "difdegn", "difdeg2n", "difrad2n", "deg_midp", "rad_midp", "d2l", "csnorm", "difcsn",
+    "difcs2n", "csroundsec", "cs2degstr", "cs2lonlatstr", "cs2timestr", "split_deg", "cotrans", "cotrans_sp",
+];

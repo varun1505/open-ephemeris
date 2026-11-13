@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/open-ephemeris"]
+members = ["crates/open-ephemeris", "crates/open-ephemeris-wasm"]
 
 [workspace.package]
 version = "0.1.0"

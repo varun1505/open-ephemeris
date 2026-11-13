@@ -16,6 +16,7 @@ pub mod ayanamsa;
 pub mod calc;
 pub mod constants;
 pub mod deltat_data;
+pub mod dispatch;
 pub mod eclipse_saros;
 pub mod eclipse_saros_data;
 pub mod engine;

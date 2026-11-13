@@ -6,11 +6,29 @@
 //! Settings (sidereal mode, observer place, Delta T overrides) are kept per
 //! thread, mirroring the process-wide state of the Swiss Ephemeris API.
 
+pub mod apparent;
+pub mod apsides_data;
+pub mod ayanamsa;
+pub mod calc;
+pub mod deltat_data;
+pub mod eclipse_saros;
+pub mod eclipse_saros_data;
+pub mod engine;
+pub mod erfa;
+pub mod erfa_data;
 pub mod error;
+pub mod fictitious;
+pub mod frames;
+pub mod heliacal_vis;
+pub mod horizon;
+pub mod houses;
+pub mod kepler;
 pub mod math;
 pub mod memo;
+pub mod stars_fk4;
 pub mod state;
-pub mod deltat_data;
 pub mod time;
+pub mod util;
+pub mod value;
 
 pub use error::{Error, ErrorKind, Result};

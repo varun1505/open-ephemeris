@@ -5,7 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::value::{to_int32, Value};
-use crate::{api_ayanamsa, api_calc, api_horizon, api_settings, api_time, calc, time, util};
+use crate::{api_ayanamsa, api_calc, api_horizon, api_houses, api_settings, api_time, calc, time, util};
 
 /// Positional arguments of a call.
 struct Args<'a>(&'a [Value]);
@@ -42,6 +42,10 @@ impl Args<'_> {
             Value::Str(s) => s,
             _ => "",
         }
+    }
+    /// A number, or None when the argument is missing or not a number.
+    fn opt_f(&self, i: usize) -> Option<f64> {
+        self.get(i).as_f64()
     }
     fn opt_s(&self, i: usize) -> Option<&str> {
         match self.get(i) {
@@ -114,6 +118,21 @@ fn fixstar(r: api_horizon::FixStar) -> Value {
 
 fn fixstar_mag(r: api_horizon::FixStarMag) -> Value {
     Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("name", r.name.into()), ("data", r.data.into())])
+}
+
+fn houses(r: api_houses::Houses) -> Value {
+    let data = Value::map(vec![("houses", r.data.houses.into()), ("points", r.data.points.into())]);
+    Value::map(vec![("flag", r.flag.into()), ("data", data)])
+}
+
+fn houses_ex(r: api_houses::HousesEx) -> Value {
+    let data = Value::map(vec![
+        ("houses", r.data.houses.into()),
+        ("points", r.data.points.into()),
+        ("housesSpeed", r.data.houses_speed.into()),
+        ("pointsSpeed", r.data.points_speed.into()),
+    ]);
+    Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", data)])
 }
 
 /// Names of every function `call` knows.
@@ -261,6 +280,22 @@ pub fn call(name: &str, args: &[Value]) -> Result<Value> {
         "fixstar2_ut" => fixstar(api_horizon::fixstar2_ut(a.s(0), a.f(1), a.i(2))?),
         "fixstar2_mag" => fixstar_mag(api_horizon::fixstar2_mag(a.s(0))),
 
+        // --- houses ---
+        "houses_armc" => houses(api_houses::houses_armc(a.f(0), a.f(1), a.f(2), a.s(3), a.opt_f(4))),
+        "houses_armc_ex2" => houses_ex(api_houses::houses_armc_ex2(a.f(0), a.f(1), a.f(2), a.s(3), a.opt_f(4))),
+        "houses" => houses(api_houses::houses(a.f(0), a.f(1), a.f(2), a.s(3))?),
+        "houses_ex" => houses(api_houses::houses_ex(a.f(0), a.i(1), a.f(2), a.f(3), a.s(4))?),
+        "houses_ex2" => houses_ex(api_houses::houses_ex2(a.f(0), a.i(1), a.f(2), a.f(3), a.s(4))?),
+        "house_name" => api_houses::house_name(a.s(0)).into(),
+        "house_pos" => {
+            let r = api_houses::house_pos(a.f(0), a.f(1), a.f(2), a.s(3), a.arr::<2>(4));
+            Value::map(vec![("error", r.error.into()), ("data", r.data.into())])
+        }
+        "gauquelin_sector" => {
+            let r = api_houses::gauquelin_sector(a.f(0), a.i(1), a.opt_s(2), a.i(3), a.i(4), a.geo(5), a.f(6), a.f(7))?;
+            flag_error_num(r.flag, r.error, r.data)
+        }
+
         _ => return Err(Error::other(format!("open-ephemeris: unknown function {name}"))),
     })
 }
@@ -276,4 +311,5 @@ const NAMES: &[&str] = &[
     "difcs2n", "csroundsec", "cs2degstr", "cs2lonlatstr", "cs2timestr", "split_deg", "cotrans", "cotrans_sp",
     "azalt", "azalt_rev", "refrac", "refrac_extended", "rise_trans", "rise_trans_true_hor", "fixstar", "fixstar_ut",
     "fixstar_mag", "fixstar2", "fixstar2_ut", "fixstar2_mag",
+    "houses_armc", "houses_armc_ex2", "houses", "houses_ex", "houses_ex2", "house_name", "house_pos", "gauquelin_sector",
 ];

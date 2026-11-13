@@ -5,7 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::value::{to_int32, Value};
-use crate::{api_ayanamsa, api_calc, api_settings, api_time, calc, time, util};
+use crate::{api_ayanamsa, api_calc, api_horizon, api_settings, api_time, calc, time, util};
 
 /// Positional arguments of a call.
 struct Args<'a>(&'a [Value]);
@@ -41,7 +41,6 @@ impl Args<'_> {
             _ => "",
         }
     }
-    #[allow(dead_code)]
     fn opt_s(&self, i: usize) -> Option<&str> {
         match self.get(i) {
             Value::Str(s) => Some(s),
@@ -51,6 +50,16 @@ impl Args<'_> {
     /// The first character of a string argument, or `default` if there is none.
     fn ch(&self, i: usize, default: char) -> char {
         self.s(i).chars().next().unwrap_or(default)
+    }
+    /// A place [longitude, latitude, height]. A missing height is 0.
+    fn geo(&self, i: usize) -> [f64; 3] {
+        let mut g = self.arr::<3>(i);
+        if let Value::List(items) = self.get(i) {
+            if items.len() < 3 {
+                g[2] = 0.0;
+            }
+        }
+        g
     }
     /// A list of exactly N numbers. Missing items are NaN.
     fn arr<const N: usize>(&self, i: usize) -> [f64; N] {
@@ -91,6 +100,18 @@ fn time_result(r: api_time::TimeResult) -> Value {
 
 fn ayanamsa(r: api_ayanamsa::Ayanamsa) -> Value {
     Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", r.data.into())])
+}
+
+fn flag_error_num(flag: i32, error: String, data: f64) -> Value {
+    Value::map(vec![("flag", flag.into()), ("error", error.into()), ("data", data.into())])
+}
+
+fn fixstar(r: api_horizon::FixStar) -> Value {
+    Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("name", r.name.into()), ("data", r.data.into())])
+}
+
+fn fixstar_mag(r: api_horizon::FixStarMag) -> Value {
+    Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("name", r.name.into()), ("data", r.data.into())])
 }
 
 /// Names of every function `call` knows.
@@ -215,6 +236,29 @@ pub fn call(name: &str, args: &[Value]) -> Result<Value> {
         "cotrans" => util::cotrans(a.arr::<3>(0), a.f(1)).into(),
         "cotrans_sp" => util::cotrans_sp(a.arr::<6>(0), a.f(1)).into(),
 
+        // --- horizon, rise and set, fixed stars ---
+        "azalt" => api_horizon::azalt(a.f(0), a.i(1), a.geo(2), a.f(3), a.f(4), a.arr::<3>(5)).into(),
+        "azalt_rev" => api_horizon::azalt_rev(a.f(0), a.i(1), a.geo(2), a.arr::<2>(3)).into(),
+        "refrac" => api_horizon::refrac(a.f(0), a.f(1), a.f(2), a.i(3)).into(),
+        "refrac_extended" => {
+            let r = api_horizon::refrac_extended(a.f(0), a.f(1), a.f(2), a.f(3), a.f(4), a.i(5));
+            Value::map(vec![("data", r.data.into()), ("extended", r.extended.into())])
+        }
+        "rise_trans" => {
+            let r = api_horizon::rise_trans(a.f(0), a.i(1), a.opt_s(2), a.i(3), a.i(4), a.geo(5), a.f(6), a.f(7))?;
+            flag_error_num(r.flag, r.error, r.data)
+        }
+        "rise_trans_true_hor" => {
+            let r = api_horizon::rise_trans_true_hor(a.f(0), a.i(1), a.opt_s(2), a.i(3), a.i(4), a.geo(5), a.f(6), a.f(7), a.f(8))?;
+            flag_error_num(r.flag, r.error, r.data)
+        }
+        "fixstar" => fixstar(api_horizon::fixstar(a.s(0), a.f(1), a.i(2))?),
+        "fixstar_ut" => fixstar(api_horizon::fixstar_ut(a.s(0), a.f(1), a.i(2))?),
+        "fixstar_mag" => fixstar_mag(api_horizon::fixstar_mag(a.s(0))),
+        "fixstar2" => fixstar(api_horizon::fixstar2(a.s(0), a.f(1), a.i(2))?),
+        "fixstar2_ut" => fixstar(api_horizon::fixstar2_ut(a.s(0), a.f(1), a.i(2))?),
+        "fixstar2_mag" => fixstar_mag(api_horizon::fixstar2_mag(a.s(0))),
+
         _ => return Err(Error::other(format!("open-ephemeris: unknown function {name}"))),
     })
 }
@@ -228,4 +272,6 @@ const NAMES: &[&str] = &[
     "get_ayanamsa", "get_ayanamsa_ut", "get_ayanamsa_ex", "get_ayanamsa_ex_ut", "get_ayanamsa_name",
     "degnorm", "radnorm", "difdegn", "difdeg2n", "difrad2n", "deg_midp", "rad_midp", "d2l", "csnorm", "difcsn",
     "difcs2n", "csroundsec", "cs2degstr", "cs2lonlatstr", "cs2timestr", "split_deg", "cotrans", "cotrans_sp",
+    "azalt", "azalt_rev", "refrac", "refrac_extended", "rise_trans", "rise_trans_true_hor", "fixstar", "fixstar_ut",
+    "fixstar_mag", "fixstar2", "fixstar2_ut", "fixstar2_mag",
 ];

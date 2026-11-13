@@ -12,6 +12,8 @@ use std::rc::Rc;
 
 use open_ephemeris::dispatch;
 use open_ephemeris::engine::{self, EngineBody, EphemerisEngine, StateVector};
+use open_ephemeris::stars::{self, FileSystem};
+use open_ephemeris::state;
 use open_ephemeris::value::{decode, encode, Value};
 use open_ephemeris::ErrorKind;
 
@@ -21,10 +23,48 @@ extern "C" {
     /// Ask the host's custom engine for a state. `what`: 0 heliocentric,
     /// 1 Sun barycentric, 2 geocentric Moon. Writes 6 f64 to `out`.
     fn oe_host_engine(what: u32, body: u32, tt: f64, out: *mut f64);
+    /// Modification time (ms) of the regular file at a UTF-8 path, or NaN.
+    fn oe_host_file_mtime(path: *const u8, len: usize) -> f64;
+    /// Read a file as Latin-1 and hand it over as UTF-8 in a buffer the host
+    /// got from `oe_alloc`. Returns `(pointer << 32) | length`, or 0.
+    fn oe_host_file_read(path: *const u8, len: usize) -> u64;
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 unsafe fn oe_host_engine(_what: u32, _body: u32, _tt: f64, _out: *mut f64) {}
+#[cfg(not(target_arch = "wasm32"))]
+unsafe fn oe_host_file_mtime(_path: *const u8, _len: usize) -> f64 {
+    f64::NAN
+}
+#[cfg(not(target_arch = "wasm32"))]
+unsafe fn oe_host_file_read(_path: *const u8, _len: usize) -> u64 {
+    0
+}
+
+/// Files as the host sees them (Node's fs; nothing in a browser).
+struct HostFiles;
+
+impl FileSystem for HostFiles {
+    fn mtime_ms(&self, path: &str) -> Option<f64> {
+        let t = unsafe { oe_host_file_mtime(path.as_ptr(), path.len()) };
+        if t.is_nan() { None } else { Some(t) }
+    }
+    fn read_latin1(&self, path: &str) -> Option<String> {
+        let packed = unsafe { oe_host_file_read(path.as_ptr(), path.len()) };
+        if packed == 0 {
+            return None;
+        }
+        let (ptr, len) = ((packed >> 32) as usize as *mut u8, (packed & 0xffff_ffff) as usize);
+        let bytes = unsafe { Vec::from_raw_parts(ptr, len, len.max(1)) };
+        String::from_utf8(bytes).ok()
+    }
+}
+
+/// Set up the host hooks. The host calls this once after instantiating.
+#[no_mangle]
+pub extern "C" fn oe_init() {
+    stars::set_file_system(Some(Rc::new(HostFiles)));
+}
 
 /// Allocate `len` bytes for the host to write into.
 #[no_mangle]
@@ -100,6 +140,11 @@ fn host_call(name: &str, args: &[Value]) -> Option<Value> {
                     args.get(3).and_then(Value::as_f64).unwrap_or(f64::INFINITY),
                 ),
             }));
+            Some(Value::Null)
+        }
+        // Forget the observer place, as before any set_topo call.
+        "__clear_topo" => {
+            state::update(|s| s.topo = None);
             Some(Value::Null)
         }
         "__set_default_engine" => {

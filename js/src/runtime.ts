@@ -16,6 +16,7 @@ interface Exports {
   memory: WebAssembly.Memory;
   oe_alloc(len: number): number;
   oe_free(ptr: number, len: number): void;
+  oe_init(): void;
   oe_call(name: number, nameLen: number, args: number, argsLen: number): bigint;
 }
 
@@ -25,10 +26,53 @@ const dec = new TextDecoder();
 let wasm: Exports | null = null;
 let hostEngine: HostEngine | null = null;
 
+interface NodeFs {
+  statSync(p: string, o?: { throwIfNoEntry?: boolean }): { mtimeMs: number; isFile(): boolean } | undefined;
+  readFileSync(p: string, enc: string): string;
+}
+
+/** Node's fs module when running under Node, else null (browsers, workers). */
+function nodeFs(): NodeFs | null {
+  const proc = (globalThis as { process?: { getBuiltinModule?: (m: string) => unknown } }).process;
+  try {
+    return (proc?.getBuiltinModule?.('node:fs') as NodeFs | undefined) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function pathAt(ptr: number, len: number): string {
+  return dec.decode(new Uint8Array(wasm!.memory.buffer, ptr, len));
+}
+
 /** The imports the core needs. */
 export function imports(): WebAssembly.Imports {
   return {
     env: {
+      // The user's star file (sefstars.txt in the ephemeris path), where there is a file system.
+      oe_host_file_mtime(ptr: number, len: number): number {
+        const fs = nodeFs();
+        if (!fs) return NaN;
+        try {
+          const st = fs.statSync(pathAt(ptr, len), { throwIfNoEntry: false });
+          return st && st.isFile() ? st.mtimeMs : NaN;
+        } catch {
+          return NaN;
+        }
+      },
+      oe_host_file_read(ptr: number, len: number): bigint {
+        const fs = nodeFs();
+        if (!fs) return 0n;
+        let bytes: Uint8Array;
+        try {
+          bytes = enc.encode(fs.readFileSync(pathAt(ptr, len), 'latin1'));
+        } catch {
+          return 0n;
+        }
+        const out = wasm!.oe_alloc(bytes.length);
+        new Uint8Array(wasm!.memory.buffer, out, bytes.length).set(bytes);
+        return (BigInt(out) << 32n) | BigInt(bytes.length);
+      },
       oe_host_engine(what: number, body: number, tt: number, out: number): void {
         const s = hostEngine ? hostEngine.state(what, body, tt) : [NaN, NaN, NaN, NaN, NaN, NaN];
         const view = new DataView(wasm!.memory.buffer);
@@ -41,6 +85,7 @@ export function imports(): WebAssembly.Imports {
 /** Use an instantiated core. Called once, by the entry module. */
 export function attach(instance: WebAssembly.Instance): void {
   wasm = instance.exports as unknown as Exports;
+  wasm.oe_init();
 }
 
 export function setHostEngine(e: HostEngine | null): void {

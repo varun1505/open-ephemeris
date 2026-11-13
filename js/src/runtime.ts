@@ -224,13 +224,15 @@ export function call(name: string, args: readonly unknown[]): any {
   rbytes = new Uint8Array(w.memory.buffer, rptr, rlen);
   rview = new DataView(w.memory.buffer, rptr, rlen);
   rpos = 1;
+  // Read the status byte before the buffer is freed: freeing may overwrite it.
+  const failed = rbytes[0] !== 0;
   let value: unknown;
   try {
     value = read();
   } finally {
     w.oe_free(rptr, rlen);
   }
-  if (rbytes[0] === 0) return value;
+  if (!failed) return value;
   const e = value as { kind: string; message: string };
   throw e.kind === 'type' ? new TypeError(e.message) : new Error(e.message);
 }

@@ -122,3 +122,44 @@ fn nan_time() {
     assert!(flat(engine.geocentric_moon(f64::NAN)).iter().all(|x| x.is_nan()));
     assert!(flat(observer_state(f64::NAN, 10.0, 20.0, 30.0)).iter().all(|x| x.is_nan()));
 }
+
+/// Far outside the engine's range every call still returns, and quickly.
+/// astronomy.js hangs for some of these times (see `from_terrestrial_time`)
+/// and integrates Pluto for millions of steps for others.
+#[test]
+fn far_dates_return_quickly() {
+    let engine = AstronomyEngine::new();
+    let start = std::time::Instant::now();
+    // The last one is inside the range: the JS time loop never ends for it.
+    for tt in [3e8, 7e8, 1e9, -1e9, 1e12, -1e12, 1e15, f64::MAX, J2000 + 584032.721903291] {
+        for body in EngineBody::ALL {
+            let s = engine.heliocentric(body, tt);
+            if body == EngineBody::Pluto && (tt - J2000).abs() > 1.1e7 {
+                assert!(flat(s).iter().all(|x| x.is_nan()), "Pluto at {tt:e}");
+            }
+        }
+        engine.sun_barycentric(tt);
+        engine.geocentric_moon(tt);
+        observer_state(tt, 18.5204, 73.8567, 560.0);
+    }
+    // Pluto at the edge of what is still computed: ten times the engine's range.
+    for tt in [J2000 + 10957499.0, J2000 - 10957499.0] {
+        assert!(flat(engine.heliocentric(EngineBody::Pluto, tt)).iter().all(|x| x.is_finite()), "Pluto at {tt}");
+    }
+    let secs = start.elapsed().as_secs_f64();
+    println!("far dates: {secs:.2} s");
+    assert!(secs < 30.0, "took {secs} s");
+}
+
+/// A time for which the JS loop never ends: the capped result is within
+/// 2e-10 days of the time asked for, so the positions are the right ones.
+#[test]
+fn capped_time_is_close() {
+    let engine = AstronomyEngine::new();
+    let tt = J2000 + 584032.721903291;
+    let a = flat(engine.heliocentric(EngineBody::Earth, tt));
+    let b = flat(engine.heliocentric(EngineBody::Earth, tt + 1e-6));
+    for i in 0..3 {
+        assert!((a[i] - b[i]).abs() < 1e-7, "{i}");
+    }
+}

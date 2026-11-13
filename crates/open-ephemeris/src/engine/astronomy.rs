@@ -105,6 +105,9 @@ fn terrestrial_time(ut: f64) -> f64 {
     ut + delta_t(ut) / 86400.0
 }
 
+/// Most steps `from_terrestrial_time` takes. See there.
+const MAX_TT_ITERATIONS: usize = 100;
+
 /// `AstroTime`: a moment as UT and TT, both in days since J2000.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct AstroTime {
@@ -121,20 +124,30 @@ impl AstroTime {
     ///
     /// astronomy.js throws for a `tt` that is not finite. Here the result is
     /// a time of NaN, and the entry points turn that into a state of NaN.
+    ///
+    /// The JS loop ends only on `abs(err) < 1e-12` and has no limit. For some
+    /// times it never ends: the estimate flips for ever between two UT values
+    /// one unit in the last place apart, neither of which gives `tt` exactly
+    /// (for example tt = J2000 + 584032.721903291, and any tt near 1e12).
+    /// The TypeScript library hangs there. This port stops after
+    /// `MAX_TT_ITERATIONS` steps and returns the current estimate, which is
+    /// then within one such unit of the answer. Where the JS loop ends it
+    /// needs at most 3 steps inside the engine's range (4 out to 1e9 days),
+    /// so the limit changes no result that JS can produce.
     fn from_terrestrial_time(tt: f64) -> Self {
         if !tt.is_finite() {
             return AstroTime { ut: f64::NAN, tt: f64::NAN };
         }
         let mut time = AstroTime::new(tt);
-        loop {
+        for _ in 0..MAX_TT_ITERATIONS {
             let err = tt - time.tt;
-            // The JS loop ends only on `abs(err) < 1e-12`. A NaN Delta T would
-            // make it run for ever, so stop on NaN too.
+            // A NaN Delta T would never pass the test, so stop on NaN too.
             if err.abs() < 1.0e-12 || err.is_nan() {
                 return time;
             }
             time = time.add_days(err);
         }
+        time
     }
 
     /// `AddDays`.
@@ -718,6 +731,12 @@ const PLUTO_NUM_STATES: usize = 51;
 const PLUTO_TIME_STEP: f64 = 29200.0;
 const PLUTO_DT: f64 = 146.0;
 const PLUTO_NSTEPS: usize = 201;
+/// Pluto is not computed further than this many days from J2000: ten times
+/// the engine's stated range. Outside the state table (J2000 +- 730000 days)
+/// every call integrates in steps of 146 days from the end of the table, so
+/// the cost grows with the distance. astronomy.js has no limit: at 1e9 days it
+/// runs 7 million steps, and it never finishes for far larger values.
+const PLUTO_MAX_TT: f64 = 365250.0 * 3.0 * 10.0;
 
 // `TerseVector` methods, on plain arrays.
 
@@ -935,7 +954,13 @@ fn calc_pluto_one_way(entry: &[f64; 7], target_tt: f64, dt: f64) -> GravSimResul
 }
 
 /// `CalcPluto`: state of Pluto, heliocentric (`helio`) or barycentric.
+///
+/// Further than `PLUTO_MAX_TT` days from J2000 the result is NaN. astronomy.js
+/// integrates there without limit.
 fn calc_pluto(time: AstroTime, helio: bool) -> StateVector {
+    if time.tt.abs() > PLUTO_MAX_TT {
+        return NAN_STATE;
+    }
     let mut r;
     let mut v;
     let mut bary = None;

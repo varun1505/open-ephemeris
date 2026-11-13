@@ -10,3 +10,6 @@ scratch*
 docs/node_modules/
 docs/.vitepress/dist/
 docs/.vitepress/cache/
+
+# rust
+target/

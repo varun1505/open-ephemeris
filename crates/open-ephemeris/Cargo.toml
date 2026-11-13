@@ -1,0 +1,13 @@
+[package]
+name = "open-ephemeris"
+description = "MIT-licensed replacement for the Swiss Ephemeris API: planet positions, houses, ayanamsas, eclipses, rise times."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+name = "open_ephemeris"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }

@@ -43,9 +43,6 @@ const JDUT = 'julian day in universal time';
 const HSYS = 'house system ID';
 const EPS = 'obliquity of the ecliptic in degrees';
 
-/** The binding reads a non-number declination as 0. */
-const declArg = (d: unknown) => (typeof d === 'number' ? d : 0);
-
 // The core returns 12 or 36 cusps and 8 points, as the overloads promise.
 type AnyHouses = Houses<12> | Houses<36>;
 type AnyHousesEx = HousesEx<12> | HousesEx<36>;
@@ -103,7 +100,7 @@ export function houses_armc(armc: number, geolat: number, eps: number, hsys: str
 export function houses_armc(armc: number, geolat: number, eps: number, hsys: string, decl?: number): AnyHouses {
   need(arguments, 4, 'armc, geolat, eps, hsys');
   num(armc, 1, 'ARMC'); num(geolat, 2, LAT); num(eps, 3, EPS); str(hsys, 4, HSYS);
-  return call('houses_armc', [armc, geolat, eps, hsys, declArg(decl)]);
+  return call('houses_armc', [armc, geolat, eps, hsys, decl]);
 }
 
 /**
@@ -154,7 +151,7 @@ export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys:
 export function houses_armc_ex2(armc: number, geolat: number, eps: number, hsys: string, decl?: number): AnyHousesEx {
   need(arguments, 4, 'armc, geolat, eps, hsys');
   num(armc, 1, 'ARMC'); num(geolat, 2, LAT); num(eps, 3, EPS); str(hsys, 4, HSYS);
-  return call('houses_armc_ex2', [armc, geolat, eps, hsys, declArg(decl)]);
+  return call('houses_armc_ex2', [armc, geolat, eps, hsys, decl]);
 }
 
 // ---- date based ----

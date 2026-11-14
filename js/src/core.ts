@@ -1,14 +1,9 @@
-/** Loads the WebAssembly core. Import this before calling `call`. */
-import { WASM_BASE64 } from './wasm-data.ts';
-import { attach, imports } from './runtime.ts';
-
-function decode(b64: string): Uint8Array {
-  const bin = atob(b64);
-  const out = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
-  return out;
-}
-
-attach(new WebAssembly.Instance(new WebAssembly.Module(decode(WASM_BASE64) as BufferSource), imports()));
+/**
+ * The WebAssembly core. Import `call` from here.
+ *
+ * Importing this file loads the core. How it is loaded depends on the build:
+ * see `load-sync.ts`.
+ */
+import './load-sync.ts';
 
 export { call, setHostEngine } from './runtime.ts';

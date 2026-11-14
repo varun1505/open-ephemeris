@@ -1,9 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 
-// OE_IMPL=wasm runs the same tests against the WebAssembly wrapper in js/src.
-// Without it they run against the TypeScript reference in src.
-const wasm = process.env.OE_IMPL === 'wasm';
+// The tests import ../src/. By default that is redirected to js/src, the
+// WebAssembly wrapper that is published. OE_IMPL=ts runs them against the
+// TypeScript reference in src instead.
+const wasm = process.env.OE_IMPL !== 'ts';
 const jsSrc = fileURLToPath(new URL('./js/src/', import.meta.url));
 
 export default defineConfig({

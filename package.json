@@ -1,17 +1,18 @@
 {
   "name": "open-ephemeris",
   "version": "0.1.0",
-  "description": "Drop-in, MIT-licensed replacement for the sweph (Swiss Ephemeris) Node API. Pure TypeScript, swappable ephemeris engine.",
+  "description": "Drop-in, MIT-licensed replacement for the sweph (Swiss Ephemeris) Node API. Rust core compiled to WebAssembly, swappable ephemeris engine.",
   "main": "./dist/index.cjs",
   "scripts": {
-    "build": "tsup src/index.ts --format esm,cjs --dts --clean",
+    "build": "node scripts/build-wasm.mjs --dist && tsup",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "fetch-ephe": "sh scripts/fetch-test-ephe.sh",
-    "pretest": "sh scripts/fetch-test-ephe.sh",
+    "pretest": "sh scripts/fetch-test-ephe.sh && node scripts/build-wasm.mjs",
     "gen:type-compat": "node scripts/gen-type-compat.mjs",
     "check:types": "npm run build && tsc -p test/types",
-    "prepublishOnly": "npm run typecheck && npm run check:types"
+    "prepublishOnly": "npm run typecheck && npm run check:types",
+    "build:wasm": "node scripts/build-wasm.mjs"
   },
   "keywords": [
     "ephemeris",
@@ -25,11 +26,9 @@
   "author": "Varun Srinivas",
   "license": "MIT",
   "type": "module",
-  "dependencies": {
-    "astronomy-engine": "^2.1.19"
-  },
   "devDependencies": {
     "@types/node": "^22.20.5",
+    "astronomy-engine": "^2.1.19",
     "sweph": "^2.10.3-7",
     "tsup": "^8.5.0",
     "typescript": "^5.7.3",
@@ -39,6 +38,10 @@
   "types": "./dist/index.d.ts",
   "exports": {
     ".": {
+      "workerd": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.workerd.js"
+      },
       "import": {
         "types": "./dist/index.d.ts",
         "default": "./dist/index.js"
@@ -48,6 +51,7 @@
         "default": "./dist/index.cjs"
       }
     },
+    "./open-ephemeris.wasm": "./dist/open-ephemeris.wasm",
     "./package.json": "./package.json"
   },
   "files": [

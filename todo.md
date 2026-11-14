@@ -33,12 +33,19 @@ Add a module `open_ephemeris/swe.py` over the same core. It needs four things:
 - [ ] `panic = "abort"` applies to the Python extension: a Rust panic ends the Python process.
 - [ ] Settings (`set_sid_mode`, `set_topo`, the engine) are per thread. This matters for Python threads.
 
-## 4. Not tested yet
+## 4. CI is red (was red before the Rust work too)
+
+- [ ] Two of 343 tests fail on GitHub's Linux runner, the same two as before the rewrite. Both pass on macOS.
+  - `houses_armc_ex2 speeds > system I`: relative speed error 1.92.
+  - `fixstar` file mode: `'Zubenelgenubi,al-2Lib'` against `'Zuben Elgenubi,al-2Lib'`. The downloaded `sefstars.txt` differs from the local one.
+- [ ] The `docs` workflow fails: GitHub Pages is not enabled for the repository.
+
+## 5. Not tested yet
 
 - [ ] The Cloudflare Workers bundle in a real Worker.
 - [ ] The ESM bundle in a real browser.
 
-## 5. Release
+## 6. Release
 
 - [ ] Python: CI, and wheels for Linux, macOS and Windows on PyPI.
 - [ ] Open a PR from `rust-core` to `main`.

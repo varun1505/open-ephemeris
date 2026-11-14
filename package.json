@@ -6,6 +6,7 @@
   "scripts": {
     "build": "node scripts/build-wasm.mjs --dist && tsup",
     "test": "vitest run",
+    "pretypecheck": "node scripts/build-wasm.mjs",
     "typecheck": "tsc --noEmit",
     "fetch-ephe": "sh scripts/fetch-test-ephe.sh",
     "pretest": "sh scripts/fetch-test-ephe.sh && node scripts/build-wasm.mjs",

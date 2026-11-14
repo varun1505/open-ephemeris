@@ -148,6 +148,9 @@ fn cotrans_sp_matches() {
     for c in table(&fx, "cotrans_sp") {
         let r = nums(c);
         let got = cotrans_sp([r[0], r[1], r[2], r[3], r[4], r[5]], r[6]);
-        assert_all_close(&got, &r[7..13], TOL, &format!("cotrans_sp{:?}", &r[..7]));
+        // Next to a pole the longitude speed is ill-conditioned: the last bit
+        // of sin and cos, which differs between platforms, shows up at 1e-11.
+        let tol = if r[1].abs() > 89.9 { 1e-10 } else { TOL };
+        assert_all_close(&got, &r[7..13], tol, &format!("cotrans_sp{:?}", &r[..7]));
     }
 }

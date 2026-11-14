@@ -1,8 +1,8 @@
 # open-ephemeris
 
-**Planet positions, houses, ayanamsas, nakshatras, eclipses and rise times for JavaScript and TypeScript. MIT licensed.**
+**Planet positions, houses, ayanamsas, nakshatras, eclipses and rise times for JavaScript, TypeScript, Python and Rust. MIT licensed.**
 
-It is pure TypeScript, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers.
+The core is written in Rust. The npm package runs it as WebAssembly, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers. The Python package is a native extension over the same core.
 
 Use it in two ways:
 
@@ -33,6 +33,20 @@ It is not meant for work that needs sub-arcsecond positions, such as spacecraft 
 
 ```bash
 npm install open-ephemeris
+```
+
+Python (build from source for now, needs Rust and [maturin](https://www.maturin.rs)):
+
+```bash
+cd crates/open-ephemeris-py && maturin build --release
+pip install ../../target/wheels/open_ephemeris-*.whl
+```
+
+```python
+import open_ephemeris as eph
+
+jd = eph.julday(2000, 1, 1, 12, eph.SE_GREG_CAL)
+sun = eph.calc_ut(jd, eph.SE_SUN, eph.SEFLG_SPEED)["data"][0]
 ```
 
 ## Quick start
@@ -200,11 +214,24 @@ An engine only supplies geometric positions. open-ephemeris does everything else
 
 ## Development
 
+You need Node 18 or later and Rust with the `wasm32-unknown-unknown` target (`rustup target add wasm32-unknown-unknown`).
+
 ```bash
 npm install
 npm run typecheck
-npm test
+npm test          # builds the WebAssembly core, then runs the suite against it
+cargo test -p open-ephemeris
 ```
+
+Layout:
+
+| Path | What it is |
+|---|---|
+| `crates/open-ephemeris` | The Rust core. No dependencies. |
+| `crates/open-ephemeris-wasm` | The WebAssembly build of the core. |
+| `crates/open-ephemeris-py` | The Python package (PyO3). `scripts/gen-python.mjs` writes its functions. |
+| `js/src` | The TypeScript wrapper that npm publishes. |
+| `src` | The original TypeScript implementation. Kept as the reference: the Rust tests compare with it. `OE_IMPL=ts npm test` runs the suite against it. |
 
 The tests compare every function with the real `sweph`. For full precision they need the Swiss Ephemeris data files in `test/ephe/` (`sepl_18.se1`, `semo_18.se1`, `seas_18.se1`, `sefstars.txt`), downloaded from the [Swiss Ephemeris repository](https://github.com/aloistr/swisseph/tree/master/ephe). They are not committed. Without them, the reference falls back to its Moshier model and some tolerances fail.
 

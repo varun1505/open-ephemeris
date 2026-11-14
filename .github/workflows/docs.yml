@@ -26,6 +26,9 @@ jobs:
           cache-dependency-path: |
             package-lock.json
             docs/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       # The examples import the library, so build it first.
       - run: npm ci
       - run: npm run build

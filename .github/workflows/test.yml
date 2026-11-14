@@ -14,7 +14,11 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
       - run: npm ci
+      - run: cargo test -p open-ephemeris
       - run: npm run typecheck
       # Downloads the Swiss Ephemeris data files the reference library needs.
       - run: npm test

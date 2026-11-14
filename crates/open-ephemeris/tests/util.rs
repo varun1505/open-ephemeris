@@ -151,6 +151,13 @@ fn cotrans_sp_matches() {
         // Next to a pole the longitude speed is ill-conditioned: the last bit
         // of sin and cos, which differs between platforms, shows up at 1e-11.
         let tol = if r[1].abs() > 89.9 { 1e-10 } else { TOL };
-        assert_all_close(&got, &r[7..13], tol, &format!("cotrans_sp{:?}", &r[..7]));
+        for k in 0..6 {
+            // Exactly at a pole the longitude and its speed are not defined:
+            // the result is rounding noise and differs between processors.
+            if r[1].abs() == 90.0 && (k == 0 || k == 3) {
+                continue;
+            }
+            assert_close(got[k], r[7 + k], tol, &format!("cotrans_sp{:?}[{k}]", &r[..7]));
+        }
     }
 }

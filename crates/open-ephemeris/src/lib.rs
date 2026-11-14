@@ -11,6 +11,7 @@ pub mod api_calc;
 pub mod api_eclipses;
 pub mod api_horizon;
 pub mod api_houses;
+pub mod api_phenomena;
 pub mod api_settings;
 pub mod api_time;
 pub mod apparent;

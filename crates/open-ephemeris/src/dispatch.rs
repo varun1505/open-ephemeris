@@ -5,7 +5,7 @@
 
 use crate::error::{Error, Result};
 use crate::value::{to_int32, Value};
-use crate::{api_ayanamsa, api_calc, api_eclipses, api_horizon, api_houses, api_settings, api_time, calc, time, util};
+use crate::{api_ayanamsa, api_calc, api_eclipses, api_horizon, api_houses, api_phenomena, api_settings, api_time, calc, time, util};
 
 /// Positional arguments of a call.
 struct Args<'a>(&'a [Value]);
@@ -154,6 +154,33 @@ macro_rules! feda {
             ("attributes", r.attributes.into()),
         ])
     }};
+}
+
+fn nod_aps(r: api_phenomena::NodAps) -> Value {
+    let data = Value::map(vec![
+        ("ascending", r.data.ascending.into()),
+        ("descending", r.data.descending.into()),
+        ("perihelion", r.data.perihelion.into()),
+        ("aphelion", r.data.aphelion.into()),
+    ]);
+    Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", data)])
+}
+
+fn cross(r: api_phenomena::Cross) -> Value {
+    Value::map(vec![("date", r.date.into()), ("error", r.error.into())])
+}
+
+fn node_cross(r: api_phenomena::NodeCross) -> Value {
+    Value::map(vec![
+        ("date", r.date.into()),
+        ("error", r.error.into()),
+        ("longitude", r.longitude.into()),
+        ("latitude", r.latitude.into()),
+    ])
+}
+
+fn helio_cross(r: api_phenomena::HelioCross) -> Value {
+    Value::map(vec![("date", r.date.into()), ("flag", r.flag.into()), ("error", r.error.into())])
 }
 
 /// Names of every function `call` knows.
@@ -317,6 +344,41 @@ pub fn call(name: &str, args: &[Value]) -> Result<Value> {
             flag_error_num(r.flag, r.error, r.data)
         }
 
+        // --- phenomena, orbits, crossings, heliacal events ---
+        "pheno" => fed!(api_phenomena::pheno(a.f(0), a.i(1), a.i(2))?),
+        "pheno_ut" => fed!(api_phenomena::pheno_ut(a.f(0), a.i(1), a.i(2))?),
+        "nod_aps" => nod_aps(api_phenomena::nod_aps(a.f(0), a.i(1), a.i(2), a.i(3))?),
+        "nod_aps_ut" => nod_aps(api_phenomena::nod_aps_ut(a.f(0), a.i(1), a.i(2), a.i(3))?),
+        "get_orbital_elements" => fed!(api_phenomena::get_orbital_elements(a.f(0), a.i(1), a.i(2))?),
+        "orbit_max_min_true_distance" => {
+            let r = api_phenomena::orbit_max_min_true_distance(a.f(0), a.i(1), a.i(2))?;
+            let data = Value::map(vec![("max", r.data.max.into()), ("min", r.data.min.into()), ("true", r.data.true_dist.into())]);
+            Value::map(vec![("flag", r.flag.into()), ("error", r.error.into()), ("data", data)])
+        }
+        "solcross" => cross(api_phenomena::solcross(a.f(0), a.f(1), a.i(2))?),
+        "solcross_ut" => cross(api_phenomena::solcross_ut(a.f(0), a.f(1), a.i(2))?),
+        "mooncross" => cross(api_phenomena::mooncross(a.f(0), a.f(1), a.i(2))?),
+        "mooncross_ut" => cross(api_phenomena::mooncross_ut(a.f(0), a.f(1), a.i(2))?),
+        "mooncross_node" => node_cross(api_phenomena::mooncross_node(a.f(0), a.i(1))?),
+        "mooncross_node_ut" => node_cross(api_phenomena::mooncross_node_ut(a.f(0), a.i(1))?),
+        "helio_cross" => helio_cross(api_phenomena::helio_cross(a.i(0), a.f(1), a.f(2), a.i(3), a.i(4))?),
+        "helio_cross_ut" => helio_cross(api_phenomena::helio_cross_ut(a.i(0), a.f(1), a.f(2), a.i(3), a.i(4))?),
+        "heliacal_ut" => {
+            fed!(api_phenomena::heliacal_ut(a.f(0), a.arr::<3>(1), a.arr::<4>(2), a.arr::<6>(3), a.s(4), a.i(5), a.i(6))?)
+        }
+        "heliacal_pheno_ut" => fed!(api_phenomena::heliacal_pheno_ut(
+            a.f(0),
+            a.arr::<3>(1),
+            a.arr::<4>(2),
+            a.arr::<6>(3),
+            a.s(4),
+            a.i(5),
+            a.i(6)
+        )?),
+        "vis_limit_mag" => {
+            fed!(api_phenomena::vis_limit_mag(a.f(0), a.arr::<3>(1), a.arr::<4>(2), a.arr::<6>(3), a.s(4), a.i(5))?)
+        }
+
         // --- eclipses and occultations ---
         "sol_eclipse_when_glob" => fed!(api_eclipses::sol_eclipse_when_glob(a.f(0), a.i(1), a.i(2), a.b(3))?),
         "sol_eclipse_where" => feda!(api_eclipses::sol_eclipse_where(a.f(0), a.i(1))?),
@@ -349,6 +411,9 @@ const NAMES: &[&str] = &[
     "azalt", "azalt_rev", "refrac", "refrac_extended", "rise_trans", "rise_trans_true_hor", "fixstar", "fixstar_ut",
     "fixstar_mag", "fixstar2", "fixstar2_ut", "fixstar2_mag",
     "houses_armc", "houses_armc_ex2", "houses", "houses_ex", "houses_ex2", "house_name", "house_pos", "gauquelin_sector",
+    "pheno", "pheno_ut", "nod_aps", "nod_aps_ut", "get_orbital_elements", "orbit_max_min_true_distance", "solcross",
+    "solcross_ut", "mooncross", "mooncross_ut", "mooncross_node", "mooncross_node_ut", "helio_cross", "helio_cross_ut",
+    "heliacal_ut", "heliacal_pheno_ut", "vis_limit_mag",
     "sol_eclipse_when_glob", "sol_eclipse_where", "sol_eclipse_how", "sol_eclipse_when_loc", "lun_occult_when_glob",
     "lun_occult_when_loc", "lun_occult_where", "lun_eclipse_when", "lun_eclipse_how", "lun_eclipse_when_loc",
 ];

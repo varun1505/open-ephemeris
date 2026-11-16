@@ -39,13 +39,17 @@ jobs:
         working-directory: docs
       - run: npm run build
         working-directory: docs
+      # While the repository is private the site is only built, not published.
       - uses: actions/configure-pages@v5
+        if: ${{ !github.event.repository.private }}
       - uses: actions/upload-pages-artifact@v3
+        if: ${{ !github.event.repository.private }}
         with:
           path: docs/.vitepress/dist
 
   deploy:
     needs: build
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

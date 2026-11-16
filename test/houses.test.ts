@@ -129,13 +129,17 @@ describe('houses_armc_ex2 speeds', () => {
    * meaningless) and, at |lat| >= 66.5, differences under 0.05 deg/day
    * (fast-changing speeds where the difference steps disagree).
    */
+  const RAD = Math.PI / 180, SUN_DEC = 10;
   for (const h of SYSTEMS) {
     it(`system ${h}`, () => {
       let worst = 0;
       for (const lat of LATS) for (const armc of ARMCS) {
         if (h === 'i' && Math.abs(lat) > 58) continue;
-        const r = ref.houses_armc_ex2(armc, lat, 23.44, h as any, 10);
-        const o = ours.houses_armc_ex2(armc, lat, 23.44, h, 10);
+        // Sunshine: tan(80) * tan(10) is 1, a sweph singularity. It gives a
+        // fallback on macOS and NaN cusps on Linux.
+        if (h === 'I' && Math.abs(Math.abs(Math.tan(lat * RAD) * Math.tan(SUN_DEC * RAD)) - 1) < 1e-9) continue;
+        const r = ref.houses_armc_ex2(armc, lat, 23.44, h as any, SUN_DEC);
+        const o = ours.houses_armc_ex2(armc, lat, 23.44, h, SUN_DEC);
         const n = r.flag < 0 ? 12 : r.data.housesSpeed.length;
         const all = [...r.data.housesSpeed.slice(0, n).map((v, i) => [v, o.data.housesSpeed[i]!]),
           ...r.data.pointsSpeed.map((v, i) => [v, o.data.pointsSpeed[i]!]).filter((_, i) => !(lat === 0 && (i === 3 || i === 6)))];
@@ -263,6 +267,7 @@ describe('house_pos', () => {
    * branch choices we do not copy; those inputs are left out.
    */
   const lats = [-80, -60, -45, -30, -10, 0.5, 10, 30, 45, 60, 80];
+  const RAD = Math.PI / 180, SUN_DEC = 10;
   for (const h of SYSTEMS) {
     it(`system ${h}`, () => {
       let worst = 0;

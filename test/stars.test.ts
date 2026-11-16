@@ -96,7 +96,11 @@ describe.skipIf(!HAS_FILE)('fixstar: sefstars.txt from the ephemeris path (file 
     for (const [label, fl] of FLAGSETS) for (const s of BRIGHT) for (const jd of DATES) {
       const a = ref.fixstar2(s, jd, fl), b = ours.fixstar2(s, jd, fl);
       expect(b.flag, `${s} ${label}`).toBe(a.flag);
-      expect(b.name).toBe(a.name);
+      // Two lines of sefstars.txt can differ only by a space in the name
+      // and case ("Zubenelgenubi", "Zuben Elgenubi"). sweph's search ignores
+      // both, and which line it returns depends on the platform's qsort.
+      const key = (n: string) => n.replace(/ /g, '').toLowerCase();
+      expect(key(b.name)).toBe(key(a.name));
       let d: number;
       if (fl & C.SEFLG_XYZ) d = Math.max(...[0, 1, 2].map((i) => Math.abs(a.data[i]! - b.data[i]!))) / Math.hypot(a.data[0], a.data[1], a.data[2]) * 206265;
       else {

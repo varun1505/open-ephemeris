@@ -24,3 +24,5 @@ jobs:
       - run: npm test
       # Builds, then checks our .d.ts is assignable to sweph's types.
       - run: npm run check:types
+      # Installs the packed package and runs it in Node, a local Cloudflare Worker and Chrome.
+      - run: node scripts/test-bundles.mjs

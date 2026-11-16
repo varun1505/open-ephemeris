@@ -220,6 +220,7 @@ You need Node 18 or later and Rust with the `wasm32-unknown-unknown` target (`ru
 npm install
 npm run typecheck
 npm test          # builds the WebAssembly core, then runs the suite against it
+npm run test:bundles   # runs the packed npm package in Node, a local Cloudflare Worker and Chrome
 cargo test -p open-ephemeris
 ```
 

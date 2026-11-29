@@ -1,0 +1,48 @@
+name: npm
+
+# A version tag (v0.1.0) runs the full test suite, then publishes the package
+# to npm. The tag must match the version in package.json.
+#
+# Needs the repository secret NPM_TOKEN: an npm granular access token with
+# read and write access to the open-ephemeris package.
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+  # Lets npm sign a provenance statement that links the package to this run.
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          registry-url: https://registry.npmjs.org
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - name: Tag matches the package version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME does not match package.json version $version"
+            exit 1
+          fi
+      - run: npm ci
+      - run: cargo test -p open-ephemeris
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run check:types
+      - run: node scripts/test-bundles.mjs
+      # Provenance needs a public repository, so it is only turned on then.
+      - run: npm publish --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: ${{ !github.event.repository.private }}

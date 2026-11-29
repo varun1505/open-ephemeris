@@ -142,7 +142,7 @@ Every function and constant of `sweph` exists with the same name, arguments and 
 
 ## Accuracy
 
-The ephemeris engine is swappable. The default engine is [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT). It is pure JavaScript and needs no data files.
+The ephemeris engine is swappable. The default engine is a Rust port of [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT). It is built into the core and needs no data files.
 
 Worst-case differences from `sweph` (with its full `.se1` files), 1900–2100:
 

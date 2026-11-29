@@ -11,7 +11,7 @@ open-ephemeris has two layers:
 | **Engine** | Gives raw positions of the Sun, Moon, Earth and planets. Nothing else |
 | **Core** | Everything else: light time, aberration, precession, nutation, sidereal, houses, nodes, eclipses, rise times, stars |
 
-The default engine is [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT). It is pure JavaScript and needs no data files. It covers 1001 BC to AD 5000.
+The default engine is a Rust port of [Astronomy Engine](https://github.com/cosinekitty/astronomy) (MIT). It is built into the core and needs no data files. It covers 1001 BC to AD 5000.
 
 You can replace it with any object that has the right shape. For example, an engine that reads a JPL ephemeris file.
 

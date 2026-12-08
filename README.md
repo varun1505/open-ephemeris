@@ -4,6 +4,8 @@
 
 The core is written in Rust. The npm package runs it as WebAssembly, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers. The Python package is a native extension over the same core.
 
+This project is not affiliated with openephemeris.com, a separate hosted astrology API.
+
 Use it in two ways:
 
 - **Start a new project with it.** See the [Quick start](#quick-start).

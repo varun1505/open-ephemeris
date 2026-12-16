@@ -161,7 +161,16 @@ Worst-case differences from `sweph` (with its full `.se1` files), 1900–2100:
 | Sidereal time | within 0.01 s, 1850–2049 |
 | Calendar, dates, UTC, leap seconds | exact |
 
-For astrology, 20″ is a few seconds of time at the ascendant. It is far below anything a chart shows. If you need Swiss-Ephemeris-level precision, plug in a more precise engine (see below).
+For astrology, 20″ is a few seconds of time at the ascendant. It is far below anything a chart shows. If you need Swiss-Ephemeris-level precision, load a NASA JPL file (see [Using a JPL file](#using-a-jpl-file)).
+
+With the JPL file DE440s:
+
+| What | Worst difference from sweph, 1900–2100 |
+|---|---|
+| Geometric positions, Sun to Pluto | under 0.01″ (sweph's files come from DE431) |
+| Apparent positions, from a TT date | under 0.05″. Up to 0.7″ for a planet right behind the Sun, where light bending is computed differently |
+| Apparent positions, from a UT date | add the Delta T difference: up to 0.9″ for the Moon |
+
 
 Other modules (worst case vs sweph):
 
@@ -194,6 +203,26 @@ Other modules (worst case vs sweph):
 - **`nod_aps` with `SEFLG_J2000`**: latitudes differ by up to about 100″.
 - **Osculating elements and `helio_cross`** inherit the engine's velocity error. For example, `helio_cross` for Neptune is off by up to 17 hours.
 - `version()` returns `"2.10.03-open-ephemeris.<version>"`.
+
+## Using a JPL file
+
+For the highest precision, load a NASA JPL ephemeris file. JPL files are public domain. Download one from [NAIF](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/):
+
+| File | Size | Years |
+|---|---|---|
+| `de440s.bsp` | 32 MB | 1849–2150 |
+| `de440.bsp` | 114 MB | 1550–2650 |
+
+```ts
+import { readFileSync } from 'node:fs';
+import { setEngine, createJplEngine } from 'open-ephemeris';
+
+setEngine(createJplEngine(readFileSync('de440s.bsp')));
+```
+
+In a browser or a Worker, pass the bytes from `fetch`: `createJplEngine(await res.arrayBuffer())`. In Python: `set_jpl_engine('de440s.bsp')`.
+
+The core reads the file itself, so it is as fast as the built-in engine. The file stays in memory. Mars to Pluto are the barycentres of their systems, as in the Swiss Ephemeris. Asteroids are not supported yet.
 
 ## Swapping the engine
 

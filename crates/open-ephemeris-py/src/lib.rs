@@ -6,7 +6,7 @@
 use std::rc::Rc;
 
 use open_ephemeris::dispatch;
-use open_ephemeris::engine::{self, EngineBody, EphemerisEngine, StateVector};
+use open_ephemeris::engine::{self, EngineBody, EphemerisEngine, JplEngine, StateVector};
 use open_ephemeris::value::Value;
 use open_ephemeris::{constants, ErrorKind};
 use pyo3::exceptions::{PyRuntimeError, PyTypeError, PyValueError};
@@ -173,6 +173,14 @@ fn set_engine(engine: Option<Bound<'_, PyAny>>) -> PyResult<()> {
     Ok(())
 }
 
+/// Use a NASA JPL ephemeris file (SPK `.bsp`, such as DE440) on this thread.
+#[pyfunction]
+fn set_jpl_engine(path: &str) -> PyResult<()> {
+    let e = JplEngine::open(path).map_err(|e| PyValueError::new_err(e.message))?;
+    engine::set_engine(Rc::new(e));
+    Ok(())
+}
+
 /// Name, bodies and valid TT range of the engine in use.
 #[pyfunction]
 fn engine_info(py: Python<'_>) -> PyResult<PyObject> {
@@ -190,6 +198,7 @@ fn _core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(all_constants, m)?)?;
     m.add_function(wrap_pyfunction!(function_names, m)?)?;
     m.add_function(wrap_pyfunction!(set_engine, m)?)?;
+    m.add_function(wrap_pyfunction!(set_jpl_engine, m)?)?;
     m.add_function(wrap_pyfunction!(engine_info, m)?)?;
     Ok(())
 }

@@ -5,6 +5,7 @@ Rust core. These tests check the wiring: names, argument order, result keys.
 The core itself is tested against the TypeScript reference in the Rust crate.
 """
 import math
+import os
 
 import pytest
 
@@ -29,7 +30,7 @@ def test_constants_match_the_core():
 
 def test_every_function_reaches_the_core():
     known = set(_core.function_names())
-    public = {n for n in eph.__all__ if callable(getattr(eph, n))} - {"set_engine", "engine_info"}
+    public = {n for n in eph.__all__ if callable(getattr(eph, n))} - {"set_engine", "set_jpl_engine", "engine_info"}
     assert public <= known, sorted(public - known)
     assert known <= public, sorted(known - public)
 
@@ -101,6 +102,30 @@ def test_custom_engine():
     finally:
         eph.set_engine(None)
     assert eph.calc_ut(JD, eph.SE_MARS, 0)["data"][0] == before
+
+
+DE440S = os.path.join(os.path.dirname(__file__), "..", "..", "..", "test", "jpl", "de440s.bsp")
+
+
+@pytest.mark.skipif(not os.path.exists(DE440S), reason="test/jpl/de440s.bsp not found")
+def test_jpl_engine():
+    before = eph.calc_ut(JD, eph.SE_MARS, 0)["data"][0]
+    eph.set_jpl_engine(DE440S)
+    try:
+        info = eph.engine_info()
+        assert info["name"].startswith("jpl:")
+        assert len(info["bodies"]) == 11
+        during = eph.calc_ut(JD, eph.SE_MARS, 0)["data"][0]
+        # The built-in engine is within about 20" of JPL.
+        assert during != before and abs(during - before) * 3600 < 30
+    finally:
+        eph.set_engine(None)
+    assert eph.calc_ut(JD, eph.SE_MARS, 0)["data"][0] == before
+
+
+def test_jpl_engine_bad_file():
+    with pytest.raises(ValueError):
+        eph.set_jpl_engine(__file__)
 
 
 def test_wrong_argument_type():

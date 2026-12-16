@@ -6,4 +6,4 @@
  */
 import './load-sync.ts';
 
-export { call, setHostEngine } from './runtime.ts';
+export { call, loadJpl, setHostEngine } from './runtime.ts';

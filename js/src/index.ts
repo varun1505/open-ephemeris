@@ -47,7 +47,7 @@ export * from './api/phenomena.ts';
 export { constants };
 
 /** Engine control: not part of the sweph API. */
-export { setEngine, getEngine, createAstronomyEngine } from './engine.ts';
+export { setEngine, getEngine, createAstronomyEngine, createJplEngine } from './engine.ts';
 export type { EphemerisEngine, EngineBody, StateVector } from './engine.ts';
 
 const fns = {

@@ -55,21 +55,26 @@ struct Segment {
     rsize: usize,
     /// Number of records.
     n: usize,
-    /// All records, decoded.
-    data: Vec<f64>,
+    /// Byte offset of the first record in the file.
+    offset: usize,
 }
 
 impl Segment {
     /// State relative to `center`, in km and km/s.
-    fn state(&self, et: f64) -> ([f64; 3], [f64; 3]) {
+    fn state(&self, file: &[u8], little: bool, et: f64) -> ([f64; 3], [f64; 3]) {
         let mut i = ((et - self.init) / self.intlen).floor();
         if i < 0.0 {
             i = 0.0;
         }
         let i = (i as usize).min(self.n - 1);
-        let rec = &self.data[i * self.rsize..(i + 1) * self.rsize];
-        let mid = rec[0];
-        let radius = rec[1];
+        let base = self.offset + i * self.rsize * 8;
+        // The file was checked when it was loaded, so every read is in bounds.
+        let rec = |k: usize| -> f64 {
+            let b: [u8; 8] = file[base + k * 8..base + k * 8 + 8].try_into().unwrap();
+            if little { f64::from_le_bytes(b) } else { f64::from_be_bytes(b) }
+        };
+        let mid = rec(0);
+        let radius = rec(1);
         let s = (et - mid) / radius;
         let comps = if self.kind == 3 { 6 } else { 3 };
         let ncoef = (self.rsize - 2) / comps;
@@ -91,20 +96,10 @@ impl Segment {
 
         let mut pos = [0.0; 3];
         let mut vel = [0.0; 3];
-        for (c, p) in pos.iter_mut().enumerate() {
-            let coef = &rec[2 + c * ncoef..2 + (c + 1) * ncoef];
-            *p = coef.iter().zip(&t).map(|(a, b)| a * b).sum();
-        }
-        if self.kind == 3 {
-            for (c, v) in vel.iter_mut().enumerate() {
-                let coef = &rec[2 + (3 + c) * ncoef..2 + (4 + c) * ncoef];
-                *v = coef.iter().zip(&t).map(|(a, b)| a * b).sum();
-            }
-        } else {
-            for (c, v) in vel.iter_mut().enumerate() {
-                let coef = &rec[2 + c * ncoef..2 + (c + 1) * ncoef];
-                *v = coef.iter().zip(&dt).map(|(a, b)| a * b).sum::<f64>() / radius;
-            }
+        let sum = |first: usize, poly: &[f64]| -> f64 { (0..ncoef).map(|k| rec(first + k) * poly[k]).sum() };
+        for c in 0..3 {
+            pos[c] = sum(2 + c * ncoef, &t);
+            vel[c] = if self.kind == 3 { sum(2 + (3 + c) * ncoef, &t) } else { sum(2 + c * ncoef, &dt) / radius };
         }
         (pos, vel)
     }
@@ -137,6 +132,9 @@ impl Reader<'_> {
 /// Engine backed by a JPL ephemeris file.
 pub struct JplEngine {
     name: String,
+    /// The whole file. Records are read from it when needed.
+    file: Vec<u8>,
+    little: bool,
     /// Segments by target, sorted by start time.
     segments: HashMap<i32, Vec<Segment>>,
     bodies: Vec<EngineBody>,
@@ -172,6 +170,12 @@ impl JplEngine {
     /// The file must hold the Sun, the Earth and the Moon. Planets it does not
     /// hold are left out of `bodies()`.
     pub fn from_bytes(bytes: &[u8]) -> Result<JplEngine> {
+        Self::from_vec(bytes.to_vec())
+    }
+
+    /// Like `from_bytes`, but takes the bytes without copying them.
+    pub fn from_vec(file: Vec<u8>) -> Result<JplEngine> {
+        let bytes = file.as_slice();
         if bytes.len() < RECORD || &bytes[0..7] != b"DAF/SPK" {
             return Err(Error::other("JPL file: not an SPK file (it should start with DAF/SPK)"));
         }
@@ -224,9 +228,11 @@ impl JplEngine {
                 if n == 0 || rsize < 2 + comps || (rsize - 2) % comps != 0 || first + rsize * n > last - 3 {
                     return Err(Error::other(format!("JPL file: bad segment for body {target}")));
                 }
-                let data = (0..rsize * n).map(|i| r.word(first + i)).collect::<Result<Vec<f64>>>()?;
+                if (last - 4) * 8 > bytes.len() || !(intlen > 0.0) {
+                    return Err(Error::other(format!("JPL file: bad segment for body {target}")));
+                }
                 segments.entry(target).or_default().push(Segment {
-                    center, start, end, kind, init, intlen, rsize, n, data,
+                    center, start, end, kind, init, intlen, rsize, n, offset: (first - 1) * 8,
                 });
             }
             record = next;
@@ -235,7 +241,7 @@ impl JplEngine {
             list.sort_by(|a, b| a.start.total_cmp(&b.start));
         }
 
-        let mut engine = JplEngine { name: format!("jpl:{name}"), segments, bodies: Vec::new(), range: (0.0, 0.0) };
+        let mut engine = JplEngine { name: format!("jpl:{name}"), file: Vec::new(), little, segments, bodies: Vec::new(), range: (0.0, 0.0) };
         for required in [EngineBody::Sun, EngineBody::Earth, EngineBody::Moon] {
             if engine.coverage(required).is_none() {
                 return Err(Error::other(format!("JPL file: it has no data for the {}", required.name())));
@@ -260,13 +266,14 @@ impl JplEngine {
             .collect();
         // Seconds to TT Julian days, a second inside to stay clear of the TDB offset.
         engine.range = (J2000 + (lo + 1.0) / SECONDS_PER_DAY, J2000 + (hi - 1.0) / SECONDS_PER_DAY);
+        engine.file = file;
         Ok(engine)
     }
 
     /// Read a JPL SPK file (`.bsp`) from a path.
     pub fn open(path: &str) -> Result<JplEngine> {
         let bytes = std::fs::read(path).map_err(|e| Error::other(format!("JPL file: cannot read {path}: {e}")))?;
-        Self::from_bytes(&bytes)
+        Self::from_vec(bytes)
     }
 
     /// The NAIF id the file uses for a body, if any.
@@ -312,7 +319,7 @@ impl JplEngine {
                 return (pos, vel);
             }
             let Some(seg) = self.segment(id, et) else { break };
-            let (p, v) = seg.state(et);
+            let (p, v) = seg.state(&self.file, self.little, et);
             for i in 0..3 {
                 pos[i] += p[i];
                 vel[i] += v[i];
@@ -368,8 +375,8 @@ impl EphemerisEngine for JplEngine {
         let et = tt_to_et(tt);
         match (self.segment(MOON, et), self.segment(EARTH, et)) {
             (Some(m), Some(e)) if m.center == EMB && e.center == EMB => {
-                let (mp, mv) = m.state(et);
-                let (ep, ev) = e.state(et);
+                let (mp, mv) = m.state(&self.file, self.little, et);
+                let (ep, ev) = e.state(&self.file, self.little, et);
                 to_au((
                     [mp[0] - ep[0], mp[1] - ep[1], mp[2] - ep[2]],
                     [mv[0] - ev[0], mv[1] - ev[1], mv[2] - ev[2]],
@@ -395,10 +402,11 @@ mod tests {
         // One type-2 record: x = s^2 (T0/2 + T2/2), y = s, z = 1, radius 10 s.
         let seg = Segment {
             center: 0, start: -10.0, end: 10.0, kind: 2, init: -10.0, intlen: 20.0,
-            rsize: 2 + 3 * 3, n: 1,
-            data: vec![0.0, 10.0, 0.5, 0.0, 0.5, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0],
+            rsize: 2 + 3 * 3, n: 1, offset: 0,
         };
-        let (p, v) = seg.state(5.0);
+        let data = [0.0, 10.0, 0.5, 0.0, 0.5, 0.0, 1.0, 0.0, 1.0, 0.0, 0.0f64];
+        let file: Vec<u8> = data.iter().flat_map(|x| x.to_le_bytes()).collect();
+        let (p, v) = seg.state(&file, true, 5.0);
         let s = 0.5;
         assert!((p[0] - s * s).abs() < 1e-15);
         assert!((p[1] - s).abs() < 1e-15);

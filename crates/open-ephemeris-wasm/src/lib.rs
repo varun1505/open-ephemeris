@@ -8,10 +8,12 @@
 //! Memory: the host gets buffers with `oe_alloc`, and frees every buffer it
 //! was given or handed out with `oe_free`.
 
+use std::cell::RefCell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use open_ephemeris::dispatch;
-use open_ephemeris::engine::{self, EngineBody, EphemerisEngine, StateVector};
+use open_ephemeris::engine::{self, EngineBody, EphemerisEngine, JplEngine, StateVector};
 use open_ephemeris::stars::{self, FileSystem};
 use open_ephemeris::state;
 use open_ephemeris::value::{decode, encode, Value};
@@ -125,9 +127,60 @@ impl EphemerisEngine for HostEngine {
     }
 }
 
+thread_local! {
+    /// JPL files loaded with `oe_jpl_load`, by id.
+    static JPL: RefCell<HashMap<u32, Rc<JplEngine>>> = RefCell::new(HashMap::new());
+    static NEXT_JPL: RefCell<u32> = const { RefCell::new(1) };
+}
+
+fn jpl(args: &[Value]) -> Option<Rc<JplEngine>> {
+    let id = args.first().and_then(Value::as_f64)? as u32;
+    JPL.with(|m| m.borrow().get(&id).cloned())
+}
+
 /// Calls that only make sense for this binding.
 fn host_call(name: &str, args: &[Value]) -> Option<Value> {
     match name {
+        // (id): name, bodies and range of a loaded JPL file.
+        "__jpl_info" => Some(match jpl(args) {
+            Some(e) => {
+                let (a, b) = e.range();
+                Value::map(vec![
+                    ("name", e.name().into()),
+                    ("bodies", Value::List(e.bodies().iter().map(|b| b.name().into()).collect())),
+                    ("range", Value::nums(&[a, b])),
+                ])
+            }
+            None => Value::Null,
+        }),
+        // (id, what, body name, tt): a state from a loaded JPL file.
+        "__jpl_state" => {
+            let Some(e) = jpl(args) else { return Some(Value::Null) };
+            let tt = args.get(3).and_then(Value::as_f64).unwrap_or(f64::NAN);
+            let s = match args.get(1).and_then(Value::as_f64).unwrap_or(0.0) as u32 {
+                1 => e.sun_barycentric(tt),
+                2 => e.geocentric_moon(tt),
+                _ => match args.get(2).and_then(Value::as_str).and_then(EngineBody::from_name) {
+                    Some(b) => e.heliocentric(b, tt),
+                    None => return Some(Value::Null),
+                },
+            };
+            Some(Value::nums(&[s.pos[0], s.pos[1], s.pos[2], s.vel[0], s.vel[1], s.vel[2]]))
+        }
+        // (id): use a loaded JPL file for every later calculation.
+        "__set_jpl_engine" => {
+            let Some(e) = jpl(args) else { return Some(Value::Bool(false)) };
+            engine::set_engine(e);
+            Some(Value::Bool(true))
+        }
+        // (id): forget a loaded JPL file. An active engine keeps its own reference.
+        "__jpl_free" => {
+            if let Some(id) = args.first().and_then(Value::as_f64) {
+                JPL.with(|m| m.borrow_mut().remove(&(id as u32)));
+            }
+            Some(Value::Null)
+        }
+
         // (name, body names, range start, range end): use the host's engine.
         "__set_host_engine" => {
             let bodies = args.get(1).and_then(Value::as_list).unwrap_or(&[]);
@@ -196,6 +249,47 @@ fn host_call(name: &str, args: &[Value]) -> Option<Value> {
     }
 }
 
+/// Pack a result or an error the way `oe_call` returns it.
+fn pack(result: open_ephemeris::Result<Value>) -> u64 {
+    let mut out = Vec::with_capacity(64);
+    match result {
+        Ok(v) => {
+            out.push(0);
+            encode(&v, &mut out);
+        }
+        Err(e) => {
+            out.push(1);
+            encode(&Value::map(vec![("kind", error_kind(e.kind).into()), ("message", e.message.into())]), &mut out);
+        }
+    }
+    out.shrink_to_fit();
+    let len = out.len();
+    let ptr = out.as_mut_ptr();
+    std::mem::forget(out);
+    ((ptr as u64) << 32) | len as u64
+}
+
+/// Load a JPL SPK file. The host writes the file into a buffer from
+/// `oe_alloc(len)` and passes it here. The core takes the buffer over, so the
+/// host must not free it. Returns like `oe_call`: the file's id, or an error.
+///
+/// # Safety
+/// `ptr` and `len` must describe a buffer from `oe_alloc(len)`, filled by the host.
+#[no_mangle]
+pub unsafe extern "C" fn oe_jpl_load(ptr: *mut u8, len: usize) -> u64 {
+    let bytes = Vec::from_raw_parts(ptr, len, len.max(1));
+    pack(JplEngine::from_vec(bytes).map(|e| {
+        let id = NEXT_JPL.with(|n| {
+            let mut n = n.borrow_mut();
+            let id = *n;
+            *n += 1;
+            id
+        });
+        JPL.with(|m| m.borrow_mut().insert(id, Rc::new(e)));
+        Value::Num(id as f64)
+    }))
+}
+
 /// Call an API function.
 ///
 /// `name` is UTF-8; `args` is an encoded list. Returns a buffer packed as
@@ -218,20 +312,5 @@ pub unsafe extern "C" fn oe_call(name: *const u8, name_len: usize, args: *const 
             None => dispatch::call(name, list),
         }
     });
-    let mut out = Vec::with_capacity(64);
-    match result {
-        Ok(v) => {
-            out.push(0);
-            encode(&v, &mut out);
-        }
-        Err(e) => {
-            out.push(1);
-            encode(&Value::map(vec![("kind", error_kind(e.kind).into()), ("message", e.message.into())]), &mut out);
-        }
-    }
-    out.shrink_to_fit();
-    let len = out.len();
-    let ptr = out.as_mut_ptr();
-    std::mem::forget(out);
-    ((ptr as u64) << 32) | len as u64
+    pack(result)
 }

@@ -65,6 +65,14 @@ describe.runIf(run)('JPL engine (DE440s)', () => {
     }
   });
 
+  it('fails outside the dates of the file, as sweph does', () => {
+    for (const year of [1700, 2200]) {
+      const r = ours.calc_ut(ref.julday(year, 1, 1, 0, 1), 4, C.SEFLG_SWIEPH);
+      expect(r.flag).toBe(-1);
+      expect(r.error).toMatch(/outside the engine's range/);
+    }
+  });
+
   it('switches back to the built-in engine', () => {
     ours.setEngine(ours.createAstronomyEngine());
     expect(ours.getEngine().name).toBe('astronomy-engine');

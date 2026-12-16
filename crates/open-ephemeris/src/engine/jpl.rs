@@ -303,10 +303,9 @@ impl JplEngine {
         self.id_of(body).and_then(|id| self.chain_coverage(id))
     }
 
-    /// The segment of a target that covers a time. Outside the data, the nearest one.
+    /// The segment of a target that covers a time. None outside the data.
     fn segment(&self, id: i32, et: f64) -> Option<&Segment> {
-        let list = self.segments.get(&id)?;
-        list.iter().rev().find(|s| s.start <= et).or(list.first())
+        self.segments.get(&id)?.iter().rev().find(|s| s.start <= et && et <= s.end)
     }
 
     /// State of a NAIF id relative to the solar system barycentre, km and km/s.

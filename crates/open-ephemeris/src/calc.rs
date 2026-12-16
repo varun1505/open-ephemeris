@@ -517,6 +517,12 @@ fn calc_tt_from(tt: f64, ipl: i32, iflag: i32, source: Option<Source>) -> Result
         work &= !f::J2000;
     }
     let x = at(tt, work)?;
+    // A JPL file has no data outside its dates, so its engine gives NaN there.
+    // The built-in engine extrapolates, so it is never stopped here.
+    let (lo, hi) = get_engine().range();
+    if !x[0].is_finite() && tt.is_finite() && !(tt >= lo && tt <= hi) {
+        return Err(Error::calc(format!("jd {tt:.6} is outside the engine's range {lo:.2} .. {hi:.2};")));
+    }
     let mut out: Six = [x[0], x[1], x[2], 0.0, 0.0, 0.0];
     if flags & f::SPEED != 0 {
         let h = SPEED_STEP;

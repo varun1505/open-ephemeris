@@ -431,7 +431,7 @@ for (const file of FILES) {
 
 const constants = readConstants();
 const version = crateVersion();
-const extra = ['set_engine', 'engine_info', 'constants'];
+const extra = ['set_engine', 'set_jpl_engine', 'engine_info', 'constants'];
 const clash = names.filter((n) => extra.includes(n) || constants.some(([c]) => c === n));
 if (clash.length) fail(`names used twice: ${clash.join(', ')}`);
 
@@ -513,6 +513,23 @@ def set_engine(engine: Optional[Any] = None) -> None:
             None puts the built-in engine back.
     """
     _core.set_engine(engine)
+
+
+def set_jpl_engine(path: str) -> None:
+    """Use a NASA JPL ephemeris file on this thread. Much more precise than the built-in engine.
+
+    JPL files are public domain. Download one from
+    https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/
+    (\`de440s.bsp\`, 32 MB, covers 1849-2150; \`de440.bsp\`, 114 MB, covers 1550-2650).
+
+    Args:
+        path: Path to an SPK file (\`.bsp\`). It must hold the Sun, the Earth and the Moon.
+            Mars to Pluto are the barycentres of their systems, as in the Swiss Ephemeris.
+
+    Raises:
+        ValueError: The file cannot be read or is not an SPK file.
+    """
+    _core.set_jpl_engine(path)
 
 
 def engine_info() -> Dict[str, Any]:

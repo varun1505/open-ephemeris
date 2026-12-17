@@ -18,6 +18,7 @@ interface Exports {
   oe_free(ptr: number, len: number): void;
   oe_init(): void;
   oe_call(name: number, nameLen: number, args: number, argsLen: number): bigint;
+  oe_jpl_load(ptr: number, len: number): bigint;
 }
 
 const enc = new TextEncoder();
@@ -219,6 +220,24 @@ export function call(name: string, args: readonly unknown[]): any {
   } finally {
     w.oe_free(ptr, total);
   }
+  return unpack(w, packed);
+}
+
+/**
+ * Load a JPL SPK file into the core. Returns its id. Throws if the file
+ * cannot be read.
+ */
+export function loadJpl(bytes: Uint8Array): number {
+  const w = wasm;
+  if (!w) throw new Error('open-ephemeris: the WebAssembly core is not loaded');
+  const ptr = w.oe_alloc(bytes.length);
+  new Uint8Array(w.memory.buffer, ptr, bytes.length).set(bytes);
+  // The core takes the buffer over: do not free it here.
+  return unpack(w, w.oe_jpl_load(ptr, bytes.length));
+}
+
+/** Read and free a result buffer from the core. Throws a reported error. */
+function unpack(w: Exports, packed: bigint): any {
   const rptr = Number(packed >> 32n), rlen = Number(packed & 0xffffffffn);
   // The memory may have grown during the call: take the buffer again.
   rbytes = new Uint8Array(w.memory.buffer, rptr, rlen);

@@ -24,6 +24,16 @@ Every function is tested against the real `sweph`, running with its full `.se1` 
 | All 47 ayanamsas | under 0.01″ (precession-based); under 0.1″ (star-based, AD 1000–3000) |
 | Fixed stars | 0.003″ with your own `sefstars.txt`; 0.07″ with the built-in catalogue |
 
+## With a JPL file
+
+With a NASA JPL file loaded ([Use a JPL file](/guide/engine#use-a-jpl-file)), positions match sweph much more closely. Measured with DE440s:
+
+| What | Worst difference from sweph, 1900–2100 |
+|---|---|
+| Geometric positions, Sun to Pluto | under 0.01″ (sweph's files come from DE431) |
+| Apparent positions, from a TT date | under 0.05″. Up to 0.7″ for a planet right behind the Sun, where light bending is computed differently |
+| Apparent positions, from a UT date | add the Delta T difference: up to 0.9″ for the Moon |
+
 ## Time
 
 | What | Worst difference |

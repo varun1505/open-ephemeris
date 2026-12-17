@@ -1839,6 +1839,23 @@ def set_engine(engine: Optional[Any] = None) -> None:
     _core.set_engine(engine)
 
 
+def set_jpl_engine(path: str) -> None:
+    """Use a NASA JPL ephemeris file on this thread. Much more precise than the built-in engine.
+
+    JPL files are public domain. Download one from
+    https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/
+    (`de440s.bsp`, 32 MB, covers 1849-2150; `de440.bsp`, 114 MB, covers 1550-2650).
+
+    Args:
+        path: Path to an SPK file (`.bsp`). It must hold the Sun, the Earth and the Moon.
+            Mars to Pluto are the barycentres of their systems, as in the Swiss Ephemeris.
+
+    Raises:
+        ValueError: The file cannot be read or is not an SPK file.
+    """
+    _core.set_jpl_engine(path)
+
+
 def engine_info() -> Dict[str, Any]:
     """Name, bodies and valid TT range of the engine in use.
 
@@ -1865,6 +1882,6 @@ __all__ = [
     "lun_eclipse_when", "lun_eclipse_how", "lun_eclipse_when_loc", "pheno", "pheno_ut", "nod_aps",
     "nod_aps_ut", "get_orbital_elements", "orbit_max_min_true_distance", "solcross", "solcross_ut",
     "mooncross", "mooncross_ut", "mooncross_node", "mooncross_node_ut", "helio_cross", "helio_cross_ut",
-    "heliacal_ut", "heliacal_pheno_ut", "vis_limit_mag", "set_engine", "engine_info", "constants",
-    "__version__",
+    "heliacal_ut", "heliacal_pheno_ut", "vis_limit_mag", "set_engine", "set_jpl_engine", "engine_info",
+    "constants", "__version__",
 ] + constants.__all__

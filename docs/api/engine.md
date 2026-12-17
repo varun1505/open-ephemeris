@@ -7,6 +7,7 @@ The **engine** is the part that supplies raw planet positions. Everything else i
 | [`getEngine`](#getengine) | The engine in use |
 | [`setEngine`](#setengine) | Replace the engine |
 | [`createAstronomyEngine`](#createastronomyengine) | Make the default engine |
+| [`createJplEngine`](#createjplengine) | Make an engine from a NASA JPL file |
 | [`EphemerisEngine`](#ephemerisengine) | The type your engine must match |
 | [`EngineBody`](#enginebody) | Body names an engine handles |
 | [`StateVector`](#statevector) | A position and a velocity |
@@ -16,7 +17,7 @@ See [Swapping the engine](/guide/engine) for when and why you would do this.
 These are named exports. They are not on the default export object:
 
 ```js
-import { setEngine, getEngine, createAstronomyEngine } from 'open-ephemeris';
+import { setEngine, getEngine, createAstronomyEngine, createJplEngine } from 'open-ephemeris';
 ```
 
 ## getEngine
@@ -58,6 +59,31 @@ You can also wrap it, to log or change what it returns.
 Output:
 
 <<< @/examples/output/api/engine.txt{text}
+
+## createJplEngine
+
+```ts
+createJplEngine(file: Uint8Array | ArrayBuffer): EphemerisEngine
+```
+
+Creates an engine from a NASA JPL ephemeris file in SPK format (`.bsp`), such as `de440s.bsp` or `de440.bsp`. Pass it to `setEngine` to use it. The core reads the file itself, so it is as fast as the built-in engine.
+
+| Argument | Meaning |
+|---|---|
+| `file` | The file's bytes. From `readFileSync` in Node, or `arrayBuffer()` of a `fetch` response. |
+
+Its name is `"jpl:"` followed by the name stored in the file. Its `range` is the dates the file covers. The core keeps a copy of the file in memory, and frees it when the engine object is garbage-collected and no longer in use.
+
+Throws an `Error` if the file is not an SPK file, or if it lacks the Sun, the Earth or the Moon.
+
+```ts
+import { readFileSync } from 'node:fs';
+import { setEngine, createJplEngine } from 'open-ephemeris';
+
+setEngine(createJplEngine(readFileSync('de440s.bsp')));
+```
+
+See [Use a JPL file](/guide/engine#use-a-jpl-file) for where to get the files.
 
 ## EphemerisEngine
 

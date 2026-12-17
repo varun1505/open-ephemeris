@@ -5,7 +5,7 @@
  * JavaScript object; the core calls back into it for every state it needs.
  */
 
-import { call, setHostEngine } from './core.ts';
+import { call, loadJpl, setHostEngine } from './core.ts';
 import type { Vec3 } from './math.ts';
 
 /**
@@ -97,6 +97,58 @@ export function createAstronomyEngine(): EphemerisEngine {
   return engine;
 }
 
+/** Engines made by `createJplEngine`, and the id of their file in the core. */
+const jplIds = new WeakMap<object, number>();
+
+/** Frees a JPL file in the core once its engine object is garbage. */
+const jplFinalizer = typeof FinalizationRegistry === 'function'
+  ? new FinalizationRegistry<number>((id) => {
+    try { call('__jpl_free', [id]); } catch { /* the core is gone */ }
+  })
+  : null;
+
+/**
+ * Create an engine from a NASA JPL ephemeris file (DE440, DE440s, DE441 and
+ * others, in SPK `.bsp` format).
+ *
+ * Not part of the sweph API. JPL files are public domain. Download one from
+ * https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/
+ * (`de440s.bsp`, 32 MB, covers 1849–2150; `de440.bsp`, 114 MB, covers 1550–2650).
+ *
+ * The file must hold the Sun, the Earth and the Moon. Mars to Pluto are the
+ * barycentres of their systems, as in the Swiss Ephemeris. The core keeps a
+ * copy of the file in memory.
+ * @param file The file's bytes.
+ * @example
+ * import { readFileSync } from 'node:fs';
+ * setEngine(createJplEngine(readFileSync('de440s.bsp')));
+ * @example
+ * // In a browser or a Worker:
+ * const bytes = await (await fetch('/de440s.bsp')).arrayBuffer();
+ * setEngine(createJplEngine(bytes));
+ */
+export function createJplEngine(file: Uint8Array | ArrayBuffer): EphemerisEngine {
+  const bytes = file instanceof Uint8Array ? file : new Uint8Array(file);
+  const id: number = loadJpl(bytes);
+  const info: { name: string; bodies: EngineBody[]; range: [number, number] } = call('__jpl_info', [id]);
+  const state = (what: number, body: EngineBody, tt: number): StateVector => {
+    const s: number[] | null = call('__jpl_state', [id, what, body, tt]);
+    if (!s) throw new Error(`open-ephemeris: unknown body ${String(body)}`);
+    return { pos: [s[0]!, s[1]!, s[2]!], vel: [s[3]!, s[4]!, s[5]!] };
+  };
+  const engine: EphemerisEngine = {
+    name: info.name,
+    bodies: new Set(info.bodies),
+    range: [info.range[0], info.range[1]],
+    heliocentric: (body, tt) => state(HELIOCENTRIC, body, tt),
+    sunBarycentric: (tt) => state(SUN_BARYCENTRIC, 'Sun', tt),
+    geocentricMoon: (tt) => state(GEOCENTRIC_MOON, 'Moon', tt),
+  };
+  jplIds.set(engine, id);
+  jplFinalizer?.register(engine, id);
+  return engine;
+}
+
 /**
  * The engine all calculations use, wrapped with caches and barycentric states.
  *
@@ -124,11 +176,19 @@ export function getEngine(): ResolvedEngine {
  * @param engine An object that gives geometric positions; see `EphemerisEngine`.
  * @example
  * setEngine(myEngine);           // use your own data
+ * setEngine(createJplEngine(bytes)); // a JPL file, read by the core
  * setEngine(createAstronomyEngine()); // back to the default
  */
 export function setEngine(engine: EphemerisEngine): void {
   if (builtIn.has(engine)) {
     call('__set_default_engine', []);
+    setHostEngine(null);
+    return;
+  }
+  const jplId = jplIds.get(engine);
+  if (jplId !== undefined) {
+    // The core reads the file itself: no calls back into JavaScript.
+    call('__set_jpl_engine', [jplId]);
     setHostEngine(null);
     return;
   }

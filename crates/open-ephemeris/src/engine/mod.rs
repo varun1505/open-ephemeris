@@ -1,6 +1,7 @@
 //! The swappable part of open-ephemeris: a source of geometric positions.
 
 pub mod astronomy;
+pub mod jpl;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -9,6 +10,7 @@ use crate::math::{add, Vec3};
 use crate::memo::Memo;
 
 pub use astronomy::AstronomyEngine;
+pub use jpl::JplEngine;
 
 /// Bodies an engine can be asked for. Everything else (nodes, apogees, stars,
 /// houses, ayanamsas) is computed from these by the core.

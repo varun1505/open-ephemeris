@@ -7,7 +7,7 @@ import { getEngine } from '../engine/index.ts';
 
 /** API level this library mirrors, plus our own version. */
 export const SWEPH_API_VERSION = '2.10.03';
-export const OPEN_SWEPH_VERSION = '0.1.0';
+export const OPEN_SWEPH_VERSION = '0.2.0';
 
 const SE_SIDBIT_USER_UT = 1024;
 /** Passing this to set_delta_t_userdef restores automatic Delta T. */

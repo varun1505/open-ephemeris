@@ -36,9 +36,9 @@ try:
     try:
         __version__ = _package_version("open-ephemeris")
     except PackageNotFoundError:
-        __version__ = "0.1.0"
+        __version__ = "0.2.0"
 except ImportError:  # pragma: no cover
-    __version__ = "0.1.0"
+    __version__ = "0.2.0"
 
 _call = _core.call
 

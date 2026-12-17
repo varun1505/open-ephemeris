@@ -1,6 +1,6 @@
 {
   "name": "open-ephemeris",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Drop-in, MIT-licensed replacement for the sweph (Swiss Ephemeris) Node API. Rust core compiled to WebAssembly, swappable ephemeris engine.",
   "main": "./dist/index.cjs",
   "scripts": {

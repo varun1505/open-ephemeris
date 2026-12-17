@@ -4,7 +4,7 @@ import { call } from '../core.ts';
 
 /** API level this library mirrors, plus our own version. */
 export const SWEPH_API_VERSION = '2.10.03';
-export const OPEN_SWEPH_VERSION = '0.1.0';
+export const OPEN_SWEPH_VERSION = '0.2.0';
 
 /**
  * Reset the library, as sweph does when it closes its files.

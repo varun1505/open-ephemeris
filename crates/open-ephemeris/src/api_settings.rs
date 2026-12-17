@@ -7,7 +7,7 @@ use crate::time::{deltat, TIDAL_DEFAULT};
 
 /// API level this library mirrors, plus our own version.
 pub const SWEPH_API_VERSION: &str = "2.10.03";
-pub const OPEN_SWEPH_VERSION: &str = "0.1.0";
+pub const OPEN_SWEPH_VERSION: &str = "0.2.0";
 
 const SE_SIDBIT_USER_UT: i32 = 1024;
 /// Passing this to set_delta_t_userdef restores automatic Delta T.

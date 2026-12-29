@@ -1,5 +1,7 @@
 # open-ephemeris
 
+![open-ephemeris: planet positions, houses and eclipses. MIT licensed.](https://raw.githubusercontent.com/varun1505/open-ephemeris/main/.github/social-preview.png)
+
 **Planet positions, houses, ayanamsas, nakshatras, eclipses and rise times for JavaScript, TypeScript, Python and Rust. MIT licensed.**
 
 The core is written in Rust. The npm package runs it as WebAssembly, with no native binary and no data files. It runs in Node, browsers, Deno, Bun and Cloudflare Workers. The Python package is a native extension over the same core.
